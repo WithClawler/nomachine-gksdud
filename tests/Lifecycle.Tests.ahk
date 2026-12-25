@@ -21,6 +21,7 @@ class TargetStub {
         this.target := {hwnd: 123, pid: 456, token: "test-mac-session"}
     }
     Current() => this.target
+    MacWindows() => []
     StillCurrent(origin) => NxEvidence.SameTarget(origin, this.target)
 }
 class ObservedBridge extends HangulBridge {
@@ -59,6 +60,19 @@ try {
     bridge.KeyUp()
     Sleep(100)
     Assert(bridge.sent.Length = 2, "short tap also sends once")
+    Loop 3 {
+        bridge.KeyDown()
+        bridge.KeyUp()
+    }
+    Sleep(100)
+    Assert(bridge.sent.Length = 5, "presses queued behind a slow check each send once")
+    bridge.KeyDown()
+    bridge.lastDown -= 1500
+    bridge.KeyDown()
+    Sleep(100)
+    Assert(bridge.sent.Length = 7, "a release lost to another window does not block the next press")
+    bridge.KeyUp()
+    bridge.sent := [bridge.sent[1], bridge.sent[2]]
     bridge.KeyDown()
     bridge.detector.target := false
     Sleep(100)

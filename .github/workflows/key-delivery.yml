@@ -2,25 +2,32 @@ name: Key delivery
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
-  measure:
+  presses:
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - -BlockMs 0 -LogMegabytes 3
+          - -BlockMs 1200
+          - -BlockMs 2500
+          - -BlockMs 0,1200 -Platform Windows
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Count switched presses with quick and slow connection checks
+      - name: Press the Hangul key 20 times through the running bridge
         shell: pwsh
         run: |
           $ahk = (Get-Content build-dependencies.json -Raw | ConvertFrom-Json).autohotkey
           Invoke-WebRequest $ahk.runtimeUrl -OutFile "$env:RUNNER_TEMP\ahk.zip"
           if ((Get-FileHash "$env:RUNNER_TEMP\ahk.zip").Hash -ne $ahk.runtimeSha256) { throw 'AutoHotkey checksum mismatch.' }
           Expand-Archive "$env:RUNNER_TEMP\ahk.zip" "$env:RUNNER_TEMP\ahk"
-          $runtime = "$env:RUNNER_TEMP\ahk\AutoHotkey64.exe"
-          ./tests/KeyDelivery.Tests.ps1 -Runtime $runtime -BlockMs 0,400,1200,2500 -MeasureOnly
-          ./tests/KeyDelivery.Tests.ps1 -Runtime $runtime -LogMegabytes 3 -MeasureOnly
+          ./tests/KeyDelivery.Tests.ps1 -Runtime "$env:RUNNER_TEMP\ahk\AutoHotkey64.exe" ${{ matrix.case }}

@@ -102,7 +102,43 @@ class NxDetector {
         this.records := Map()
         this.updatedAt := 0
         this.error := ""
+        this.processes := Map()
         this.wmi := ComObjGet("winmgmts:")
+    }
+
+    static PlayerPids() {
+        pids := Map()
+        hidden := A_DetectHiddenWindows
+        DetectHiddenWindows(true)
+        for name in ["nxplayer.bin", "nxplayer.exe"] {
+            for hwnd in WinGetList("ahk_exe " name)
+                try pids[WinGetPID("ahk_id " hwnd)] := true
+        }
+        DetectHiddenWindows(hidden)
+        return pids
+    }
+
+    static StartStamp(pid) {
+        handle := DllCall("OpenProcess", "uint", 0x1000, "int", false, "uint", pid, "ptr")
+        if !handle
+            return 0
+        started := 0, unused := Buffer(24)
+        ok := DllCall("GetProcessTimes", "ptr", handle, "int64*", &started,
+            "ptr", unused, "ptr", unused.Ptr + 8, "ptr", unused.Ptr + 16)
+        DllCall("CloseHandle", "ptr", handle)
+        return ok ? started : 0
+    }
+
+    ProcessInfo(pid) {
+        ; WMI can take seconds on a busy PC, and a process never changes its
+        ; command line. Ask once per process; the start time catches a reused PID.
+        stamp := NxDetector.StartStamp(pid)
+        if stamp && this.processes.Has(pid) && this.processes[pid].stamp = stamp
+            return this.processes[pid]
+        for process in this.wmi.ExecQuery("SELECT CommandLine,CreationDate FROM Win32_Process WHERE ProcessId=" pid)
+            return this.processes[pid] := {stamp: stamp, path: NxEvidence.SessionPath(process.CommandLine ""),
+                created: process.CreationDate ""}
+        return false
     }
 
     static ReadBounded(path) {
@@ -117,13 +153,11 @@ class NxDetector {
         next := Map()
         this.error := ""
         try {
-            query := "SELECT ProcessId,Name,CommandLine,CreationDate FROM Win32_Process WHERE Name='nxplayer.bin' OR Name='nxplayer.exe'"
-            for process in this.wmi.ExecQuery(query) {
-                pid := Integer(process.ProcessId)
-                path := NxEvidence.SessionPath(process.CommandLine "")
-                if path = ""
+            for pid in NxDetector.PlayerPids() {
+                process := this.ProcessInfo(pid)
+                if !process || process.path = ""
                     continue
-                created := process.CreationDate ""
+                path := process.path, created := process.created
                 record := {pid: pid, created: created, path: path, ok: false,
                     reason: "no-current-session-log", platform: "Unknown", folder: ""}
                 record.titles := NxEvidence.DesktopTitles(path)
@@ -167,9 +201,27 @@ class NxDetector {
     }
 
     Current() {
-        if A_TickCount - this.updatedAt > 4000
+        ; Presses wait for a running check, so allow for a slow one. StillCurrent
+        ; reads the logs again before anything is sent.
+        if A_TickCount - this.updatedAt > 15000
             return false
-        hwnd := WinExist("A")
+        return this.TargetFor(WinExist("A"))
+    }
+
+    MacWindows() {
+        windows := []
+        for pid, record in this.records {
+            if !record.ok
+                continue
+            for hwnd in WinGetList("ahk_pid " pid) {
+                if this.TargetFor(hwnd)
+                    windows.Push(hwnd)
+            }
+        }
+        return windows
+    }
+
+    TargetFor(hwnd) {
         if !hwnd
             return false
         try {

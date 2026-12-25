@@ -18,6 +18,9 @@ class HangulBridge {
         this.armed := false
         this.capturing := false
         this.registeredKey := ""
+        this.boundWindows := Map()
+        this.lastDown := 0
+        this.pendingTargets := []
         this.window := false
         SplitPath(A_LineFile, , &sourceDir)
         this.assetsDir := sourceDir "\..\assets"
@@ -25,10 +28,9 @@ class HangulBridge {
         this.lastTrayState := ""
         this.hiddenNoticeShown := IniRead(this.configFile, "Interface", "TrayNoticeShown", "0") = "1"
         this.pendingKey := this.key
-        this.downCondition := (*) => this.CanMap()
-        this.upCondition := (*) => this.armed || this.CanMap()
         this.downCallback := ObjBindMethod(this, "KeyDown")
         this.upCallback := ObjBindMethod(this, "KeyUp")
+        this.sendTimer := ObjBindMethod(this, "SendPending")
         this.refreshTimer := ObjBindMethod(this, "Refresh")
         this.startupLink := BridgeStartup.Path
     }
@@ -51,43 +53,70 @@ class HangulBridge {
     }
 
     RegisterKey(key) {
-        if this.registeredKey != "" {
-            HotIf(this.downCondition)
-            Hotkey("$" this.registeredKey, "Off")
-            HotIf(this.upCondition)
-            Hotkey("$" this.registeredKey " up", "Off")
-        }
+        for hwnd in this.boundWindows
+            this.SetHotkeys(hwnd, "Off")
+        this.boundWindows := Map()
         ; AutoHotkey's Hotkey() accepts VK or SC, not the combined Send() form.
         ; Use the measured VK; retain the measured SC in settings for diagnostics.
         this.registeredKey := key = "" ? "" : SubStr(key, 1, 4)
-        if key != "" {
-            HotIf(this.downCondition)
-            Hotkey("$" this.registeredKey, this.downCallback, "On")
-            HotIf(this.upCondition)
-            Hotkey("$" this.registeredKey " up", this.upCallback, "On")
-        }
-        HotIf()
+        this.BindWindows()
     }
 
-    CanMap() {
-        return this.enabled && !this.capturing && this.key != "" && !!this.detector.Current()
+    BindWindows() {
+        ; Windows answers HotIfWinActive inside the keyboard hook. A HotIf function
+        ; has to wait for the main thread, and presses made while a connection
+        ; check kept that thread busy for a second went to NoMachine unmapped.
+        windows := Map()
+        if this.enabled && this.registeredKey != "" {
+            for hwnd in this.detector.MacWindows()
+                windows[hwnd] := true
+        }
+        for hwnd in this.boundWindows {
+            if !windows.Has(hwnd)
+                this.SetHotkeys(hwnd, "Off")
+        }
+        for hwnd in windows {
+            if !this.boundWindows.Has(hwnd)
+                this.SetHotkeys(hwnd, "On")
+        }
+        this.boundWindows := windows
+    }
+
+    SetHotkeys(hwnd, state) {
+        HotIfWinActive("ahk_id " hwnd)
+        Hotkey("$" this.registeredKey, this.downCallback, state)
+        Hotkey("$" this.registeredKey " up", this.upCallback, state)
+        HotIfWinActive()
     }
 
     KeyDown(*) {
         this.Trace("DOWN armed=" this.armed)
-        if this.armed || !this.enabled || this.capturing || this.key = ""
+        ; A held key repeats within a second. A later press while still armed
+        ; means the release went to another window.
+        repeated := this.armed && A_TickCount - this.lastDown < 1100
+        this.lastDown := A_TickCount
+        if repeated || !this.enabled || this.capturing || this.key = ""
             return
         target := this.detector.Current()
+        this.armed := !!target
         if !target
             return
-        this.armed := true
         ; An immutable origin prevents a queued press reaching another window.
-        SetTimer(ObjBindMethod(this, "SendSwitch", target), -30)
+        this.pendingTargets.Push(target)
+        SetTimer(this.sendTimer, -30)
     }
 
     KeyUp(*) {
         this.Trace("UP")
         this.armed := false
+    }
+
+    SendPending() {
+        ; One at a time: presses can queue up behind a slow connection check, and
+        ; a second Control+Space must not start inside the first one.
+        Critical()
+        while this.pendingTargets.Length
+            this.SendSwitch(this.pendingTargets.RemoveAt(1))
     }
 
     SendSwitch(target) {
@@ -111,6 +140,7 @@ class HangulBridge {
 
     TogglePause() {
         this.enabled := !this.enabled
+        this.BindWindows()
         if this.trayReady {
             if this.enabled
                 A_TrayMenu.Uncheck("일시 중지")
@@ -122,6 +152,7 @@ class HangulBridge {
 
     Refresh(*) {
         this.detector.Refresh()
+        this.BindWindows()
         this.UpdateStatus()
     }
 

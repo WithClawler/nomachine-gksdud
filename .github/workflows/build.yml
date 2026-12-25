@@ -18,6 +18,9 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  keys:
+    uses: ./.github/workflows/key-delivery.yml
+
   build:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -91,7 +94,7 @@ jobs:
 
   publish-release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, keys]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

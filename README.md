@@ -4,7 +4,7 @@ Windows 한영키로 NoMachine 원격 Mac의 입력 소스를 전환하는 작�
 Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 영감을 받았습니다.
 독립 프로젝트이며 NoMachine 또는 gksdud의 공식 구성품이 아닙니다.
 
-**0.1.6-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
+**0.1.7-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
 
 설치 파일/런타임 포함 ZIP의 자동 빌드 구성은 [BUILDING.md](BUILDING.md), 실제 검사 결과와 남은 제한은 [VALIDATION.md](VALIDATION.md)에 있습니다.
 

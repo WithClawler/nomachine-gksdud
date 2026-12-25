@@ -1,7 +1,8 @@
 # Counts how many Hangul presses the real bridge turns into Control+Space in a NoMachine-like window.
 # -BlockMs makes every connection check stall that long, as a busy or slow PC does.
+# With -Platform other than macOS, every press must pass through untouched instead.
 param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$LogMegabytes = 0,
-    [switch]$MeasureOnly, [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
+    [string]$Platform = 'macOS', [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $taskOriginalLocal = $env:LOCALAPPDATA
 $taskFailed = @()
@@ -34,7 +35,7 @@ foreach ($taskBlock in $BlockMs) {
         [IO.Directory]::CreateDirectory($taskFolder) | Out-Null
         $taskPadding = ("Info: padding line for a long session log.`n" * [int]($LogMegabytes * 1MB / 43))
         [IO.File]::WriteAllText("$taskFolder\session", "$($taskPlayer.Id) 1 $($taskPlayer.StartTime.ToString('yyyy-MM-dd HH:mm:ss')) 1.000 ClientSession: Going to start session '$taskNxs'.`nSession: Session started at now.`n$taskPadding")
-        [IO.File]::WriteAllText("$taskFolder\connection", "NX> 106 NXSERVER-9.11.7 OS: macOS 27 HW: Mac`nNX> 884 Agent mode: macOS`n")
+        [IO.File]::WriteAllText("$taskFolder\connection", "NX> 106 NXSERVER-9.11.7 OS: $Platform 27 HW: PC`nNX> 884 Agent mode: $Platform`n")
 
         $env:LOCALAPPDATA = Join-Path $taskRoot 'profile'
         $taskProfile = Join-Path $env:LOCALAPPDATA 'NoMachineHangulBridge'
@@ -54,10 +55,12 @@ foreach ($taskBlock in $BlockMs) {
         $taskArrived = @($taskKeys -match ' down 20$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
-        Write-Output ("KEYS block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
+        Write-Output ("KEYS $Platform block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
         Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
         Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
-        if ($taskArrived -ne $Presses -or $taskRaw) { $taskFailed += "block=$taskBlock" }
+        $taskOrder = @($taskKeys | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' '
+        $taskExpected = if ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
+        if ($taskOrder -ne ((@($taskExpected) * $Presses) -join ' ')) { $taskFailed += "block=$taskBlock" }
     } finally {
         foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
         $env:LOCALAPPDATA = $taskOriginalLocal
@@ -65,5 +68,5 @@ foreach ($taskBlock in $BlockMs) {
         Remove-Item -LiteralPath $taskRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
-if ($taskFailed -and !$MeasureOnly) { throw "Lost or leaked presses: $($taskFailed -join ', ')" }
-if (!$taskFailed) { Write-Output 'PASS every press switched once' }
+if ($taskFailed) { throw "Lost, leaked or tangled presses: $($taskFailed -join ', ')" }
+Write-Output "PASS $Platform every press handled once"

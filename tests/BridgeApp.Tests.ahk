@@ -113,7 +113,7 @@ try {
     bridge.detector.updatedAt := A_TickCount
     bridge.RegisterKey(bridge.key)
     Assert(bridge.registeredKey = "vk15", "valid VK binding derived from measured pair")
-    Assert(!bridge.CanMap(), "no approved process leaves native input")
+    Assert(bridge.boundWindows.Count = 0, "no approved process leaves native input")
     bridge.RegisterKey("")
     Assert(bridge.registeredKey = "", "hotkeys can be unregistered")
     IniWrite("garbage", taskDir "\settings.ini", "Mapping", "Key")
