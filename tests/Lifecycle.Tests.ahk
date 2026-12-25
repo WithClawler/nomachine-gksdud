@@ -28,9 +28,10 @@ class ObservedBridge extends HangulBridge {
     ; Tests call the handlers directly, so no window message carries the time.
     clock := 0
     EventTime() => this.clock ? this.clock : A_TickCount
-    Pulse(at) {
+    Pulse(at, drift := 0) {
         this.clock := at
         this.KeyDown()
+        this.clock += drift
         this.KeyUp()
     }
     EmitSwitch(keys) {
@@ -108,7 +109,7 @@ try {
     Sleep(60)
     Assert(bridge.sent.Length = 1, "a key without a held state sends at once")
     for offset in [252, 285, 318, 351, 384]
-        bridge.Pulse(now + offset)
+        bridge.Pulse(now + offset, offset = 318 ? 16 : 0)
     Sleep(150)
     Assert(bridge.sent.Length = 1, "repeats while held never switch back")
     bridge.Pulse(now + 1000)

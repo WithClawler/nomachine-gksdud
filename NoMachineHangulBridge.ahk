@@ -24,8 +24,8 @@ if !instance.acquired {
     ExitApp()
 }
 if EnvGet("NMHB_DEBUG") = "1" {
-    FileAppend("BOOT`n", "*")
-    OnExit((reason, code) => FileAppend("EXIT " reason " " code "`n", "*"))
+    WriteOutput("BOOT")
+    OnExit((reason, code) => WriteOutput("EXIT " reason " " code))
 }
 SetKeyDelay(40, 50)
 ; A held 한/영 key sends about 90 events a second; the default limit answers that with a warning box.
@@ -35,6 +35,11 @@ Persistent()
 ; Existing users start from their saved profile; --settings explicitly opens UI.
 app.Start(mode != "--settings")
 app.Trace("STARTED persistent=" Persistent())
+
+; Started without a console there is no output to write to.
+WriteOutput(text) {
+    try FileAppend(text "`n", "*")
+}
 
 BridgeError(error, *) {
     message := "NoMachine Hangul Bridge stopped: " error.Message " (line " error.Line ")"

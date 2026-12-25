@@ -128,7 +128,12 @@ class HangulBridge {
     KeyUp(*) {
         held := this.EventTime() - this.lastDown
         this.Trace("UP held=" held)
-        this.releasesAtOnce := held < 10
+        ; No finger lifts within 10 ms. Reports can drift apart by a clock tick, so
+        ; only a release that a finger could have made says it is another key.
+        if held < 10
+            this.releasesAtOnce := true
+        else if held > 40
+            this.releasesAtOnce := false
         this.armed := false
     }
 
