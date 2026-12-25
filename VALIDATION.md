@@ -2,6 +2,11 @@
 
 공개 저장소: [WithClawler/nomachine-gksdud](https://github.com/WithClawler/nomachine-gksdud).
 
+## 0.1.9-alpha — 설정 창 버전 표시
+
+- 표시 값이 `VERSION` 파일과 같은지 자동 검사하고, 빌드마다 실제 설정 창 화면을 `settings-window` 아티팩트로 남긴다. Windows Server 2022, 100% 배율에서 겹침 없이 보이는 것을 확인했다. 다른 배율은 확인하지 않았다.
+- 키 처리 코드는 0.1.8과 같다.
+
 ## 0.1.8-alpha — 길게 누를 때 여러 번 전환되던 문제 수정
 
 - 0.1.7은 연결 확인이 1.2초 걸릴 때 2초씩 6회 누르면 10회 전환했다. 밀린 반복 입력을 새 누름으로 판단한 탓이다. 확인이 빠르면 6회였다.
