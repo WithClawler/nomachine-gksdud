@@ -12,9 +12,19 @@ other.Show("w200 h100 NoActivate")
 away := false
 SetTimer(() => away || WinActive("ahk_id " player.Hwnd) || WinActivate("ahk_id " player.Hwnd), 100)
 SetTimer(() => ExitApp(), -90000)
+; Keys that arrive while a slow disk holds up the file would go unrecorded.
+recorded := ""
+SetTimer(WriteKeys, 50)
+
+WriteKeys() {
+    global recorded
+    text := recorded, recorded := ""
+    if text != ""
+        FileAppend(text, keyLog)
+}
 
 RecordKey(wParam, lParam, message, hwnd) {
-    global away
+    global away, recorded
     if hwnd != player.Hwnd
         return
     ; Optionally take the focus after each shortcut, so the held key is released elsewhere.
@@ -22,5 +32,5 @@ RecordKey(wParam, lParam, message, hwnd) {
         SetTimer(() => (away := true, WinActivate("ahk_id " other.Hwnd)), -200)
         SetTimer(() => away := false, -600)
     }
-    FileAppend(A_TickCount " " (message & 1 ? "up" : "down") " " Format("{:02X}", wParam) "`n", keyLog)
+    recorded .= A_TickCount " " (message & 1 ? "up" : "down") " " Format("{:02X}", wParam) "`n"
 }
