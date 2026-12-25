@@ -22,5 +22,5 @@ jobs:
           if ((Get-FileHash "$env:RUNNER_TEMP\ahk.zip").Hash -ne $ahk.runtimeSha256) { throw 'AutoHotkey checksum mismatch.' }
           Expand-Archive "$env:RUNNER_TEMP\ahk.zip" "$env:RUNNER_TEMP\ahk"
           $runtime = "$env:RUNNER_TEMP\ahk\AutoHotkey64.exe"
-          ./tests/KeyDelivery.Tests.ps1 -Runtime $runtime -BlockMs 0,400,1200 -MeasureOnly
+          ./tests/KeyDelivery.Tests.ps1 -Runtime $runtime -BlockMs 0,400,1200,2500 -MeasureOnly
           ./tests/KeyDelivery.Tests.ps1 -Runtime $runtime -LogMegabytes 3 -MeasureOnly

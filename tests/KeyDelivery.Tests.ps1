@@ -56,7 +56,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
         Write-Output ("KEYS block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
         Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
-        Write-Output ([IO.File]::ReadAllText("$taskRoot\app.out") + [IO.File]::ReadAllText("$taskRoot\app.err"))
+        Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
         if ($taskArrived -ne $Presses -or $taskRaw) { $taskFailed += "block=$taskBlock" }
     } finally {
         foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
