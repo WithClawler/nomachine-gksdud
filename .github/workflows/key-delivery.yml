@@ -14,6 +14,7 @@ jobs:
       matrix:
         case:
           - -BlockMs 0 -LogMegabytes 3
+          - -BlockMs 0,1200 -HoldMs 2000 -Presses 6
           - -BlockMs 1200
           - -BlockMs 2500
           - -BlockMs 0,1200 -Platform Windows

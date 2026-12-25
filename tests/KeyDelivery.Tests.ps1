@@ -1,7 +1,7 @@
 # Counts how many Hangul presses the real bridge turns into Control+Space in a NoMachine-like window.
 # -BlockMs makes every connection check stall that long, as a busy or slow PC does.
 # With -Platform other than macOS, every press must pass through untouched instead.
-param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$LogMegabytes = 0,
+param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [int]$LogMegabytes = 0,
     [string]$Platform = 'macOS', [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $taskOriginalLocal = $env:LOCALAPPDATA
@@ -44,7 +44,7 @@ foreach ($taskBlock in $BlockMs) {
         $env:NMHB_DEBUG = '1'
         $taskStarted.Add((Start-Process $Runtime -ArgumentList ('/ErrorStdOut "' + $taskEntry + '" --quiet') -PassThru -RedirectStandardOutput "$taskRoot\app.out" -RedirectStandardError "$taskRoot\app.err"))
         Start-Sleep -Milliseconds (3500 + 2 * $taskBlock)
-        $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses 360 60") -PassThru
+        $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses $($HoldMs + 300) $HoldMs") -PassThru
         $taskStarted.Add($taskSender)
         if (!$taskSender.WaitForExit(60000)) { throw 'Key sender timed out.' }
         # Presses caught during a slow check are sent after it; wait for all, then for any extra.
@@ -61,7 +61,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskArrived = @($taskKeys -match ' down 20$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
-        Write-Output ("KEYS $Platform block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
+        Write-Output ("KEYS $Platform hold=${HoldMs}ms block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
         Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
         Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
         $taskOrder = @($taskKeys | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' '
