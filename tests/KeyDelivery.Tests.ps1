@@ -69,7 +69,7 @@ foreach ($taskBlock in $BlockMs) {
         Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
         $taskOrder = @($taskKeys | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' '
         $taskExpected = if ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
-        if ($taskOrder -ne ((@($taskExpected) * $Presses) -join ' ')) { $taskFailed += "block=$taskBlock" }
+        if ($taskOrder -ne ((@($taskExpected) * $Presses) -join ' ')) { $taskFailed += "block=$taskBlock"; Write-Output "ORDER $($taskKeys -join ' ; ')"; Write-Output "TRACE $(@($taskTrace | Where-Object { $_ -notmatch 'armed=0 gap=(\d|\d\d)$|UP held=\d$' }) -join ' ; ')" }
     } finally {
         foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
         $env:LOCALAPPDATA = $taskOriginalLocal
