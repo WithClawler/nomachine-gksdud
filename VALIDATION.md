@@ -2,6 +2,12 @@
 
 공개 저장소: [WithClawler/nomachine-gksdud](https://github.com/WithClawler/nomachine-gksdud).
 
+## 0.1.8-alpha — 길게 누를 때 여러 번 전환되던 문제 수정
+
+- 0.1.7은 연결 확인이 1.2초 걸릴 때 2초씩 6회 누르면 10회 전환했다. 밀린 반복 입력을 새 누름으로 판단한 탓이다. 확인이 빠르면 6회였다.
+- 뗌 신호를 모든 창에서 관찰(원래 창에도 그대로 전달)해 뗄 때까지 한 번만 전송한다. 같은 조건에서 2초씩 6회 누름, Mac 창에서 누르고 다른 창에서 떼는 10회 누름을 `tests/KeyDelivery.Tests.ps1`로 검사한다.
+- 확인하지 않은 범위: 물리 키보드와 실제 NoMachine·Mac 연결.
+
 ## 0.1.7-alpha — 연결 확인 중 누른 한영키 유실 수정
 
 - `tests/KeyDelivery.Tests.ps1`은 이름이 `nxplayer.exe`인 대역 창에 연결 로그를 붙이고, 실행 중인 브리지에 다른 프로세스에서 VK15/SC138을 20회(0.36초 간격) 입력해 창에 도착한 키를 센다. GitHub Actions `windows-2022`에서 실행한다.

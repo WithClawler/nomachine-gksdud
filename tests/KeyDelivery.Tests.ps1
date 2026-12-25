@@ -1,7 +1,7 @@
 # Counts how many Hangul presses the real bridge turns into Control+Space in a NoMachine-like window.
 # -BlockMs makes every connection check stall that long, as a busy or slow PC does.
 # With -Platform other than macOS, every press must pass through untouched instead.
-param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [int]$LogMegabytes = 0,
+param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [switch]$ReleaseElsewhere, [int]$LogMegabytes = 0,
     [string]$Platform = 'macOS', [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $taskOriginalLocal = $env:LOCALAPPDATA
@@ -29,6 +29,7 @@ foreach ($taskBlock in $BlockMs) {
         Copy-Item -LiteralPath $Runtime -Destination $taskPlayerExe
         $taskNxs = Join-Path $taskRoot 'Test Mac.nxs'
         $env:NMHB_FAKE_LOG = Join-Path $taskRoot 'keys.log'
+        $env:NMHB_FAKE_AWAY = if ($ReleaseElsewhere) { '1' } else { $null }
         $taskPlayer = Start-Process $taskPlayerExe -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\FakePlayer.ahk') + '" --session "' + $taskNxs + '"') -PassThru
         $taskStarted.Add($taskPlayer)
         $taskFolder = Join-Path $taskRoot ("nx\R-host-$($taskPlayer.Id)-" + [guid]::NewGuid().ToString('N'))
@@ -61,7 +62,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskArrived = @($taskKeys -match ' down 20$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
-        Write-Output ("KEYS $Platform hold=${HoldMs}ms block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
+        Write-Output ("KEYS $Platform hold=${HoldMs}ms$(if ($ReleaseElsewhere) { ' released elsewhere' }) block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
         Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
         Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
         $taskOrder = @($taskKeys | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' '
@@ -70,7 +71,7 @@ foreach ($taskBlock in $BlockMs) {
     } finally {
         foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
         $env:LOCALAPPDATA = $taskOriginalLocal
-        $env:NMHB_DEBUG = $null; $env:NMHB_FAKE_LOG = $null
+        $env:NMHB_DEBUG = $null; $env:NMHB_FAKE_LOG = $null; $env:NMHB_FAKE_AWAY = $null
         Remove-Item -LiteralPath $taskRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

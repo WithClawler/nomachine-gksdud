@@ -15,6 +15,7 @@ jobs:
         case:
           - -BlockMs 0 -LogMegabytes 3
           - -BlockMs 0,1200 -HoldMs 2000 -Presses 6
+          - -HoldMs 600 -Presses 10 -ReleaseElsewhere
           - -BlockMs 1200
           - -BlockMs 2500
           - -BlockMs 0,1200 -Platform Windows

@@ -66,12 +66,6 @@ try {
     }
     Sleep(100)
     Assert(bridge.sent.Length = 5, "presses queued behind a slow check each send once")
-    bridge.KeyDown()
-    bridge.lastDown -= 1500
-    bridge.KeyDown()
-    Sleep(100)
-    Assert(bridge.sent.Length = 7, "a release lost to another window does not block the next press")
-    bridge.KeyUp()
     bridge.sent := [bridge.sent[1], bridge.sent[2]]
     bridge.KeyDown()
     bridge.detector.target := false

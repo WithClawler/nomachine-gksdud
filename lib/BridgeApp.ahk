@@ -19,7 +19,6 @@ class HangulBridge {
         this.capturing := false
         this.registeredKey := ""
         this.boundWindows := Map()
-        this.lastDown := 0
         this.pendingTargets := []
         this.window := false
         SplitPath(A_LineFile, , &sourceDir)
@@ -56,9 +55,15 @@ class HangulBridge {
         for hwnd in this.boundWindows
             this.SetHotkeys(hwnd, "Off")
         this.boundWindows := Map()
+        if this.registeredKey != ""
+            Hotkey("~$" this.registeredKey " up", this.upCallback, "Off")
         ; AutoHotkey's Hotkey() accepts VK or SC, not the combined Send() form.
         ; Use the measured VK; retain the measured SC in settings for diagnostics.
         this.registeredKey := key = "" ? "" : SubStr(key, 1, 4)
+        ; Watch the release in every window, without consuming it: a key pressed in
+        ; the Mac window can be let go elsewhere, and only the release ends a press.
+        if this.registeredKey != ""
+            Hotkey("~$" this.registeredKey " up", this.upCallback, "On")
         this.BindWindows()
     }
 
@@ -91,11 +96,7 @@ class HangulBridge {
 
     KeyDown(*) {
         this.Trace("DOWN armed=" this.armed)
-        ; A held key repeats within a second. A later press while still armed
-        ; means the release went to another window.
-        repeated := this.armed && A_TickCount - this.lastDown < 1100
-        this.lastDown := A_TickCount
-        if repeated || !this.enabled || this.capturing || this.key = ""
+        if this.armed || !this.enabled || this.capturing || this.key = ""
             return
         target := this.detector.Current()
         this.armed := !!target

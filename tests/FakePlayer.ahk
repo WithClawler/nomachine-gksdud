@@ -8,10 +8,20 @@ player := Gui(, stem " - NoMachine")
 player.Show("w400 h200")
 for message in [0x100, 0x101, 0x104, 0x105]
     OnMessage(message, RecordKey)
-SetTimer(() => WinActive("ahk_id " player.Hwnd) || WinActivate("ahk_id " player.Hwnd), 200)
+other := Gui(, "Other window")
+other.Show("w200 h100 NoActivate")
+away := false
+SetTimer(() => away || WinActive("ahk_id " player.Hwnd) || WinActivate("ahk_id " player.Hwnd), 100)
 SetTimer(() => ExitApp(), -90000)
 
-RecordKey(wParam, lParam, message, *) {
-    static start := A_TickCount
+RecordKey(wParam, lParam, message, hwnd) {
+    global away
+    if hwnd != player.Hwnd
+        return
+    ; Optionally take the focus after each shortcut, so the held key is released elsewhere.
+    if EnvGet("NMHB_FAKE_AWAY") = "1" && wParam = 0x20 && message = 0x100 {
+        SetTimer(() => (away := true, WinActivate("ahk_id " other.Hwnd)), -200)
+        SetTimer(() => away := false, -600)
+    }
     FileAppend(A_TickCount " " (message & 1 ? "up" : "down") " " Format("{:02X}", wParam) "`n", keyLog)
 }
