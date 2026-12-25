@@ -61,7 +61,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskCtrlC = 'down 11 down 43 up 43 up 11'
         $taskWinC = 'down 5B down 43 up 43 up 5B'
         $taskExpected = if ($Swap) { if ($Platform -eq 'macOS') { "$taskWinC $taskCtrlC" } else { "$taskCtrlC $taskWinC" } }
-            elseif ($OptionSpace) { 'down 11 down 12 down 20 up 20 up 11 up 12' }
+            elseif ($OptionSpace) { 'down 12 down 11 down 20 up 20 up 12 up 11' }
             elseif ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
         $taskLines = $Presses * ($taskExpected -split ' ').Count / 2
         for ($taskWait = 0; $taskWait -lt 60; $taskWait++) {
