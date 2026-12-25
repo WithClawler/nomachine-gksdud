@@ -265,9 +265,9 @@ class HangulBridge {
     }
 
     EmitSwitch(keys) {
-        ; Without pauses: the Mac switches some 20 ms after Control is let go, and a
-        ; letter typed while it is down would become a Control shortcut.
-        SetKeyDelay(-1, -1)
+        ; After Control+Space a Mac switches back when Control is let go within some
+        ; 16 ms. Control+Option+Space has no such limit, so nothing holds it up.
+        SetKeyDelay(-1, InStr(keys, "!") ? -1 : 30)
         SendEvent(keys)
     }
 

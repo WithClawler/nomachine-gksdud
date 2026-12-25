@@ -4,7 +4,7 @@ Windows 한영키로 NoMachine 원격 Mac의 입력 소스를 전환하는 작�
 Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 영감을 받았습니다.
 독립 프로젝트이며 NoMachine 또는 gksdud의 공식 구성품이 아닙니다.
 
-**0.2.1-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
+**0.2.2-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
 
 설치 파일/런타임 포함 ZIP의 자동 빌드 구성은 [BUILDING.md](BUILDING.md), 실제 검사 결과와 남은 제한은 [VALIDATION.md](VALIDATION.md)에 있습니다.
 
@@ -39,7 +39,7 @@ gksdud나 SSH는 필요 없습니다. 이 도구는 Mac 입력기를 직접 변�
 
 1. [GitHub Releases](https://github.com/WithClawler/nomachine-gksdud/releases)에서 `windows-x64-setup.exe`를 내려받아 실행합니다. 관리자 권한 없이 현재 사용자에게 설치되며 AutoHotkey를 별도로 설치할 필요가 없습니다. 설치 후 시작 메뉴의 **NoMachine Hangul Bridge**를 실행합니다.
 2. **키 등록**을 선택하고 실제 한영키를 누릅니다. 감지 즉시 저장되며, 재실행해도 다시 등록할 필요가 없습니다. 키보드를 바꿨다면 **키 변경**을 선택합니다. VK15를 가정하지 않고 실제 VK와 스캔 코드를 저장하며, 매핑에는 측정한 VK를 사용합니다.
-3. Mac의 **시스템 설정 → 키보드 → 키보드 단축키 → 입력 소스**에 설정된 단축키와 도구의 선택을 맞춥니다. 기본값은 `Control+Space`입니다. 도구가 Mac 설정을 자동 변경하지는 않습니다.
+3. Mac의 **시스템 설정 → 키보드 → 키보드 단축키 → 입력 소스**에 설정된 단축키와 도구의 선택을 맞춥니다. 기본값은 `Control+Space`입니다. 입력 소스가 두 개(예: ABC와 두벌식)라면 `Control+Option+Space`(입력 메뉴에서 다음 소스 선택)를 권장합니다. 도구가 Mac 설정을 자동 변경하지는 않습니다.
 4. NoMachine에서 Mac에 연결합니다. 설정 창 상단에 `Mac 연결됨`이 표시되는지 확인합니다.
 5. NoMachine에서 한영키를 짧게 누르고 길게 눌러 실제 입력 소스가 각각 한 번 바뀌는지 확인합니다. Windows 앱에서도 기존 한영키 동작을 확인합니다.
 
@@ -105,7 +105,7 @@ Mac 세션으로 확인된 프로세스의 창 중에서 제목이 ` - NoMachine
 ## 지원과 알려진 제한
 
 - 전달본에서 보고된 실기 환경: G5 KC의 한영키 VK15/SC138, AutoHotkey 2.0.28, NoMachine Windows client 9.6.3 / Mac server 9.10.3, macOS 27.0.1. 이번 변경의 Windows CI 검증과 별개입니다.
-- 검증된 출력은 `Control+Space`입니다. `Control+Option+Space`는 설정 선택지를 제공하지만 이 환경에서는 실기 검증하지 않았습니다.
+- `Control+Space`(이전 입력 소스)는 Mac이 바쁘면 바뀌었다가 드물게 바로 되돌아갈 수 있습니다. macOS가 `Control`을 뗀 시점에 따라 다시 바꾸기 때문입니다. 입력 소스가 두 개라면 `Control+Option+Space`(다음 입력 소스)에서는 이 문제가 없습니다. 세 개 이상이면 `Control+Option+Space`는 차례로 넘어갑니다.
 - Mac이 입력 소스 전환을 F19로 설정했다면 기본 출력과 맞지 않습니다. 이번 환경에서는 NoMachine의 F19 전달이 확인되지 않아 첫 버전 출력으로 제공하지 않습니다.
 - Mac에서 gksdud 2.3.0을 함께 쓰면 전환할 때마다 약 2초 동안 원격 입력이 끊깁니다. NoMachine은 다른 앱이 만든 키를 Mac 앞에 있는 사람의 입력으로 보고 원격 키를 막습니다. gksdud의 `활성화`를 끄거나 [NoMachine 호환 옵션이 있는 빌드](https://github.com/WithClawler/gksdud/tree/feat/nomachine)를 쓰세요. Mac에서 키를 새로 만들어 보내는 다른 앱도 같은 영향을 줄 수 있습니다.
 - 처음부터 한영키가 개별 키 이벤트로 들어오지 않거나 오른쪽 Alt 등 보조키로만 들어오는 키보드는 이 버전의 키 감지 대상으로 지원하지 않습니다.

@@ -2,7 +2,7 @@
 # -BlockMs makes every connection check stall that long, as a busy or slow PC does.
 # With -Platform other than macOS, every press must pass through untouched instead.
 # -Swap presses Ctrl+C and Win+C instead, on a connection recognized only after NoMachine has grabbed the keyboard.
-param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [switch]$ReleaseElsewhere, [switch]$KoreanKey, [switch]$Swap, [int]$LogMegabytes = 0,
+param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [switch]$ReleaseElsewhere, [switch]$KoreanKey, [switch]$Swap, [switch]$OptionSpace, [int]$LogMegabytes = 0,
     [string]$Platform = 'macOS', [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $taskOriginalLocal = $env:LOCALAPPDATA
@@ -46,7 +46,7 @@ foreach ($taskBlock in $BlockMs) {
         $env:LOCALAPPDATA = Join-Path $taskRoot 'profile'
         $taskProfile = Join-Path $env:LOCALAPPDATA 'NoMachineHangulBridge'
         [IO.Directory]::CreateDirectory($taskProfile) | Out-Null
-        [IO.File]::WriteAllText("$taskProfile\settings.ini", "[Mapping]`r`nKey=$(if ($KoreanKey) { 'vk15sc072' } else { 'vk15sc138' })`r`nOutput=Control+Space`r`nSwapCtrlCmd=$([int][bool]$Swap)`r`n[Detection]`r`nLogRoot=$taskRoot\nx`r`n[Interface]`r`nTrayNoticeShown=1`r`n", [Text.Encoding]::Unicode)
+        [IO.File]::WriteAllText("$taskProfile\settings.ini", "[Mapping]`r`nKey=$(if ($KoreanKey) { 'vk15sc072' } else { 'vk15sc138' })`r`nOutput=Control+$(if ($OptionSpace) { 'Option+' })Space`r`nSwapCtrlCmd=$([int][bool]$Swap)`r`n[Detection]`r`nLogRoot=$taskRoot\nx`r`n[Interface]`r`nTrayNoticeShown=1`r`n", [Text.Encoding]::Unicode)
         $env:NMHB_DEBUG = '1'
         $taskStarted.Add((Start-Process $Runtime -ArgumentList ('/ErrorStdOut "' + $taskEntry + '" --quiet') -PassThru -RedirectStandardOutput "$taskRoot\app.out" -RedirectStandardError "$taskRoot\app.err"))
         Start-Sleep -Milliseconds (3500 + 2 * $taskBlock)
@@ -61,6 +61,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskCtrlC = 'down 11 down 43 up 43 up 11'
         $taskWinC = 'down 5B down 43 up 43 up 5B'
         $taskExpected = if ($Swap) { if ($Platform -eq 'macOS') { "$taskWinC $taskCtrlC" } else { "$taskCtrlC $taskWinC" } }
+            elseif ($OptionSpace) { 'down 11 down 12 down 20 up 20 up 11 up 12' }
             elseif ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
         $taskLines = $Presses * ($taskExpected -split ' ').Count / 2
         for ($taskWait = 0; $taskWait -lt 60; $taskWait++) {

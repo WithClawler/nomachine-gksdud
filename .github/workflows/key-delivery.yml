@@ -21,6 +21,7 @@ jobs:
           - -BlockMs 1200
           - -BlockMs 2500
           - -BlockMs 0,1200 -Platform Windows
+          - -KoreanKey -OptionSpace -BlockMs 0,1200
           - -Swap
           - -Swap -Platform Windows
     runs-on: windows-2022
