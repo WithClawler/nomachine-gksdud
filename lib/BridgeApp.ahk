@@ -73,6 +73,7 @@ class HangulBridge {
         ; AutoHotkey's Hotkey() accepts VK or SC, not the combined Send() form.
         ; Use the measured VK; retain the measured SC in settings for diagnostics.
         this.registeredKey := key = "" ? "" : SubStr(key, 1, 4)
+        this.releasesAtOnce := false
         ; Watch the release in every window, without consuming it: a key pressed in
         ; the Mac window can be let go elsewhere, and only the release ends a press.
         if this.registeredKey != ""
@@ -214,12 +215,10 @@ class HangulBridge {
     KeyUp(*) {
         held := this.EventTime() - this.lastDown
         this.Trace("UP held=" held)
-        ; No finger lifts within 10 ms. Reports can drift apart by a clock tick, so
-        ; only a release that a finger could have made says it is another key.
+        ; No finger lifts within 10 ms. A longer time proves nothing: a busy PC
+        ; drops presses, and this release may belong to one of those.
         if held < 10
             this.releasesAtOnce := true
-        else if held > 40
-            this.releasesAtOnce := false
         this.armed := false
     }
 

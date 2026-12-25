@@ -3,6 +3,7 @@
 ## 0.2.0-alpha
 
 - `Mac 창에서 Ctrl과 Win(Cmd) 바꾸기` 설정을 추가했습니다. 켜면 NoMachine의 Mac 창에서 `Ctrl+C`가 `Cmd+C`로, `Win+C`가 `Control+C`로 들어갑니다. Windows 앱에서는 바뀌지 않으며 기본값은 꺼짐입니다.
+- PC가 잠깐씩 멈출 만큼 바쁠 때 한국어 키보드의 한영키를 길게 누르면 드물게 한 번 더 전환되던 문제를 고쳤습니다.
 
 ## 0.1.9-alpha
 

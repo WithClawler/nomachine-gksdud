@@ -103,7 +103,7 @@ try {
     bridge.enabled := true
 
     ; A Korean 한/영 key: down and up together, then repeats while it is held.
-    bridge.sent := [], bridge.repeatDelay := 250
+    bridge.sent := [], bridge.repeatDelay := 250, bridge.lastDown := 0
     now := A_TickCount
     bridge.Pulse(now)
     Sleep(60)
@@ -112,6 +112,9 @@ try {
         bridge.Pulse(now + offset, offset = 318 ? 16 : 0)
     Sleep(150)
     Assert(bridge.sent.Length = 1, "repeats while held never switch back")
+    bridge.clock := now + 560, bridge.KeyUp(), bridge.Pulse(now + 417)
+    Sleep(60)
+    Assert(bridge.sent.Length = 1, "a release whose press was dropped does not end the hold")
     bridge.Pulse(now + 1000)
     Sleep(60)
     Assert(bridge.sent.Length = 2, "the next press after a hold switches")
