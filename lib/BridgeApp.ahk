@@ -31,7 +31,7 @@ class HangulBridge {
         this.downCallback := ObjBindMethod(this, "KeyDown")
         this.upCallback := ObjBindMethod(this, "KeyUp")
         this.sendTimer := ObjBindMethod(this, "SendPending")
-        this.refreshTimer := ObjBindMethod(this, "Refresh")
+        this.refreshTimer := ObjBindMethod(this, "RefreshLoop")
         this.startupLink := BridgeStartup.Path
     }
 
@@ -47,7 +47,7 @@ class HangulBridge {
         A_TrayMenu.ClickCount := 2
         this.trayReady := true
         this.UpdateStatus()
-        SetTimer(this.refreshTimer, 1500)
+        SetTimer(this.refreshTimer, -1500)
         if !quiet || this.key = ""
             this.ShowSettings()
     }
@@ -148,6 +148,13 @@ class HangulBridge {
                 A_TrayMenu.Check("일시 중지")
         }
         this.UpdateStatus()
+    }
+
+    RefreshLoop() {
+        ; Rest between checks: a repeating timer runs slow ones back to back and
+        ; leaves queued presses no turn to be sent.
+        this.Refresh()
+        SetTimer(this.refreshTimer, -1500)
     }
 
     Refresh(*) {

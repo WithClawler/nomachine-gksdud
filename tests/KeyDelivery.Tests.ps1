@@ -49,8 +49,8 @@ foreach ($taskBlock in $BlockMs) {
         if (!$taskSender.WaitForExit(60000)) { throw 'Key sender timed out.' }
         Start-Sleep -Milliseconds (1000 + $taskBlock)
 
-        $taskKeys = if (Test-Path $env:NMHB_FAKE_LOG) { @([IO.File]::ReadAllLines($env:NMHB_FAKE_LOG)) } else { @() }
-        $taskTrace = if (Test-Path "$taskProfile\diagnostic.log") { @([IO.File]::ReadAllLines("$taskProfile\diagnostic.log")) } else { @() }
+        [string[]]$taskKeys = if (Test-Path $env:NMHB_FAKE_LOG) { @([IO.File]::ReadAllLines($env:NMHB_FAKE_LOG)) } else { @() }
+        [string[]]$taskTrace = if (Test-Path "$taskProfile\diagnostic.log") { @([IO.File]::ReadAllLines("$taskProfile\diagnostic.log")) } else { @() }
         $taskRefresh = @([IO.File]::ReadAllLines($taskTimes) | ForEach-Object { [int]$_ })
         $taskArrived = @($taskKeys -match ' down 20$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count

@@ -42,7 +42,7 @@ try {
     bridge := HangulBridge(taskDir)
     Assert(bridge.key = "", "first run does not assume VK15")
     Assert(bridge.output = "Control+Space", "default Mac shortcut")
-    Assert(!bridge.CanMap(), "no mapping before key registration")
+    Assert(bridge.boundWindows.Count = 0, "no mapping before key registration")
     bridge.RememberKey("vk15sc138")
     Assert(IniRead(taskDir "\settings.ini", "Mapping", "Key") = "vk15sc138", "learning immediately persists without save button")
     Assert(bridge.key = "vk15sc138", "learned key applies immediately")
