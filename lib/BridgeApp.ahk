@@ -108,12 +108,14 @@ class HangulBridge {
             Hotkey("$" this.registeredKey, this.downCallback, state)
             Hotkey("$" this.registeredKey " up", this.upCallback, state)
         }
-        for key in HangulBridge.Swaps
+        for key in HangulBridge.Swaps {
             Hotkey("*" key, ObjBindMethod(this, "SwapDown", key), this.swap ? state : "Off")
+            Hotkey("*" key " up", ObjBindMethod(this, "SwapUp", key, true), this.swap ? state : "Off")
+        }
         HotIfWinActive()
         ; A modifier held in the Mac window can be let go in any other.
         for key in HangulBridge.Swaps
-            Hotkey("~*" key " up", ObjBindMethod(this, "SwapUp", key), this.swap ? "On" : "Off")
+            Hotkey("~*" key " up", ObjBindMethod(this, "SwapUp", key, false), this.swap ? "On" : "Off")
     }
 
     SwapDown(key, *) {
@@ -139,13 +141,17 @@ class HangulBridge {
         this.Trace("SWAP " key ">" send)
     }
 
-    SwapUp(key, *) {
-        if !this.swapped.Has(key)
-            return
+    SwapUp(key, withheld, *) {
         SetKeyDelay(-1, -1)
+        if !this.swapped.Has(key) {
+            ; Pressed in another window, where Windows still takes it for held.
+            if withheld
+                this.SendKeys("{Blind}{" key " up}")
+            return
+        }
         sent := this.swapped.Delete(key)
         this.SendKeys("{Blind}{" sent " up}")
-        if !this.InMacWindow()
+        if !withheld
             this.releasedAway[sent] := true
         this.Trace("SWAP " key " up")
     }
