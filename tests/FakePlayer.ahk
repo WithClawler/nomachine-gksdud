@@ -42,7 +42,7 @@ RecordKey(wParam, lParam, message, hwnd) {
     ; Optionally take the focus after each shortcut, so the held key is released elsewhere.
     if EnvGet("NMHB_FAKE_AWAY") = "1" && wParam = 0x20 && message = 0x100 {
         SetTimer(() => (away := true, WinActivate("ahk_id " other.Hwnd)), -200)
-        SetTimer(() => away := false, -600)
+        SetTimer(() => away := false, -720)
     }
     recorded .= A_TickCount " " (message & 1 ? "up" : "down") " " Format("{:02X}", wParam) "`n"
 }
