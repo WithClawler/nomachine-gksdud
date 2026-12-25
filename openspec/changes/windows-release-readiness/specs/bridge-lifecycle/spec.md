@@ -25,7 +25,7 @@
 - **THEN** 새 사본은 매핑하지 않고 기존 사본은 계속 동작한다
 
 ### Requirement: Preserve focused Mac routing
-앱은 현재 PID·시작 시간·연결 경로·서버 OS·Agent mode로 확인된 Mac 창에서만 전환해야 한다(SHALL). 누름 후 30ms 예약과 전송 직전 재검사를 유지하고 길게 누름·키 뗌에 추가 전환하지 않아야 한다(MUST).
+앱은 현재 PID·시작 시간·연결 경로·서버 OS·Agent mode로 확인된 Mac 창에서만 전환해야 한다(SHALL). 누르면 전송 직전 재검사 후 바로 보내고 길게 누름·키 뗌에 추가 전환하지 않아야 한다(MUST).
 
 #### Scenario: Focus changes during delay
 - **WHEN** 예약 전송 전에 다른 창이나 다른 연결로 전환한다

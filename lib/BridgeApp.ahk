@@ -28,7 +28,7 @@ class HangulBridge {
         this.boundWindows := Map()
         this.pendingTargets := []
         this.lastDown := 0
-        this.releasesAtOnce := false
+        this.lifts := false
         this.repeatDelay := HangulBridge.RepeatDelay()
         this.window := false
         SplitPath(A_LineFile, , &sourceDir)
@@ -78,7 +78,7 @@ class HangulBridge {
         ; AutoHotkey's Hotkey() accepts VK or SC, not the combined Send() form.
         ; Use the measured VK; retain the measured SC in settings for diagnostics.
         this.registeredKey := key = "" ? "" : SubStr(key, 1, 4)
-        this.releasesAtOnce := false
+        this.lifts := false
         ; Watch the release in every window, without consuming it: a key pressed in
         ; the Mac window can be let go elsewhere, and only the release ends a press.
         if this.registeredKey != ""
@@ -174,8 +174,8 @@ class HangulBridge {
     TakeKeysFirst() {
         if !this.swap || !this.InMacWindow()
             return
-        ; Between keys only: one that comes while the hook moves would slip by.
-        if A_TimeIdleKeyboard < 100 || this.swapped.Count
+        ; Only in a pause: keys that come during the 20 ms this takes would slip by.
+        if A_TimeIdleKeyboard < 400 || this.swapped.Count
             return SetTimer(this.hookTimer, -100)
         InstallKeybdHook(true, true)
         ; NoMachine still takes a key let go in another window for held, and would
@@ -195,36 +195,46 @@ class HangulBridge {
         gap := (now - this.lastDown) & 0xFFFFFFFF
         this.lastDown := now
         this.Trace("DOWN armed=" this.armed " gap=" gap)
-        ; Repeats of a held key come at most a second apart; a longer silence
-        ; means its release never reached this app.
-        if (this.armed && gap < 1100) || !this.enabled || this.capturing || this.key = ""
+        if !this.enabled || this.capturing || this.key = ""
             return
-        ; A Korean 한/영 key reports its release together with every press, so a
-        ; held key looks like many presses: one, a pause, then one every 33 ms.
-        if this.releasesAtOnce && gap < 90 {
-            if this.pendingTargets.Length && this.pendingTargets[-1].maybeHeld
-                this.pendingTargets.Pop()
-            return
-        }
+        ; A held key reports one press, a pause, then one every 33 ms. The 한/영 key
+        ; of a Korean keyboard never reports a release, so a missing one says
+        ; "held" only for a key that has reported releases, and only that long.
+        if gap < 90 || (this.armed && this.lifts && gap < this.repeatDelay + 60)
+            return this.DropRepeat()
+        maybeHeld := this.armed && Abs(gap - this.repeatDelay) < 60
+        if this.armed
+            this.lifts := false
         target := this.detector.Current()
         this.armed := !!target
         if !target
             return
         ; An immutable origin prevents a queued press reaching another window.
         ; After exactly the repeat pause, wait to see whether the key is held.
-        target.maybeHeld := this.releasesAtOnce && Abs(gap - this.repeatDelay) < 60
+        target.maybeHeld := maybeHeld
         this.pendingTargets.Push(target)
-        SetTimer(this.sendTimer, target.maybeHeld ? -90 : -30)
+        if maybeHeld
+            return SetTimer(this.sendTimer, -90)
+        this.SendPending()
     }
 
     KeyUp(*) {
         held := this.EventTime() - this.lastDown
         this.Trace("UP held=" held)
-        ; No finger lifts within 10 ms. A longer time proves nothing: a busy PC
-        ; drops presses, and this release may belong to one of those.
-        if held < 10
-            this.releasesAtOnce := true
+        ; No finger lifts within 10 ms of a press: such a release comes with every
+        ; report. A key that really lifts can do so right after a repeat.
+        if held < 10 && !this.lifts
+            return
+        ; Windows and other programs also report releases that end no press.
+        if held < this.repeatDelay + 60
+            this.lifts := true
         this.armed := false
+        this.DropRepeat()
+    }
+
+    DropRepeat() {
+        if this.pendingTargets.Length && this.pendingTargets[-1].maybeHeld
+            this.pendingTargets.Pop()
     }
 
     ; When the hook saw the key, not when a busy main thread got round to it.
@@ -255,6 +265,9 @@ class HangulBridge {
     }
 
     EmitSwitch(keys) {
+        ; Without pauses: the Mac switches some 20 ms after Control is let go, and a
+        ; letter typed while it is down would become a Control shortcut.
+        SetKeyDelay(-1, -1)
         SendEvent(keys)
     }
 

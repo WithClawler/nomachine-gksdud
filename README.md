@@ -4,7 +4,7 @@ Windows 한영키로 NoMachine 원격 Mac의 입력 소스를 전환하는 작�
 Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 영감을 받았습니다.
 독립 프로젝트이며 NoMachine 또는 gksdud의 공식 구성품이 아닙니다.
 
-**0.2.0-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
+**0.2.1-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
 
 설치 파일/런타임 포함 ZIP의 자동 빌드 구성은 [BUILDING.md](BUILDING.md), 실제 검사 결과와 남은 제한은 [VALIDATION.md](VALIDATION.md)에 있습니다.
 
@@ -13,10 +13,10 @@ Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 �
 1. 실행 중인 NoMachine 연결 프로세스의 `--session` 경로와 시작 시간을 읽습니다.
 2. 해당 PID의 현재 연결 로그에서 서버 OS와 데스크톱 Agent mode가 모두 Mac인지 확인합니다.
 3. 해당 연결의 데스크톱 창이 활성화됐을 때만 등록한 한영키를 변환합니다.
-4. 누른 뒤 약 30ms 후 Mac의 입력 소스 전환 단축키를 한 번 보냅니다. 키를 길게 눌러도 반복 전환하지 않습니다.
+4. 누르는 즉시 Mac의 입력 소스 전환 단축키를 한 번 보냅니다. 키를 길게 눌러도 반복 전환하지 않습니다.
 
 일반 Windows 앱, Windows/Linux 원격 연결, NoMachine 초기 화면, 확인되지 않는 연결은 매핑하지 않습니다.
-예약된 전송 전에 다른 창으로 이동하면 전송을 취소합니다. 전역 Scancode Map과 레지스트리 키 매핑을 변경하지 않습니다.
+보내기 직전에 창과 연결을 다시 확인하고, 다른 창으로 이동했으면 보내지 않습니다. 전역 Scancode Map과 레지스트리 키 매핑을 변경하지 않습니다.
 
 gksdud나 SSH는 필요 없습니다. 이 도구는 Mac 입력기를 직접 변경하지 않고 NoMachine을 통해 키보드 단축키를 보냅니다.
 
@@ -100,7 +100,7 @@ Mac 세션으로 확인된 프로세스의 창 중에서 제목이 ` - NoMachine
 이 판별은 **현재 관측한 NoMachine 로그 형식에 의존하며 공식 OS 판별 API는 아닙니다.**
 로그를 읽을 수 없거나, 로그가 과도하게 크거나, 여러 로그가 모호하게 일치하거나, 창 제목 형식이 다르면 전환하지 않습니다.
 서버 또는 로그를 악의적으로 조작한 경우까지 보장하는 보안 경계는 아닙니다.
-연결 직후에는 판별을 위해 약 1.5초 정도 기다릴 수 있습니다. 30ms는 예약 지연이며 네트워크와 키 전송 시간은 별도입니다.
+연결 직후에는 판별을 위해 약 1.5초 정도 기다릴 수 있습니다. 한영키를 Windows의 키 반복 지연(보통 0.25~0.5초)과 같은 간격으로 다시 누르면, 길게 누른 것인지 확인하느라 0.09초 늦게 바뀝니다.
 
 ## 지원과 알려진 제한
 
