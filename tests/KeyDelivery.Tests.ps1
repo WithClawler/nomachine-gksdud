@@ -61,7 +61,7 @@ foreach ($taskBlock in $BlockMs) {
         $taskCtrlC = 'down 11 down 43 up 43 up 11'
         $taskWinC = 'down 5B down 43 up 43 up 5B'
         $taskExpected = if ($Swap) { if ($Platform -eq 'macOS') { "$taskWinC $taskCtrlC" } else { "$taskCtrlC $taskWinC" } }
-            elseif ($OptionSpace) { 'down 12 down 11 down 20 up 20 up 12 up 11' }
+            elseif ($OptionSpace) { 'down 12 down 11 down E8 up E8 up 12 up 11' }
             elseif ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
         $taskLines = $Presses * ($taskExpected -split ' ').Count / 2
         for ($taskWait = 0; $taskWait -lt 60; $taskWait++) {
@@ -73,7 +73,7 @@ foreach ($taskBlock in $BlockMs) {
         [string[]]$taskKeys = if (Test-Path $env:NMHB_FAKE_LOG) { @([IO.File]::ReadAllLines($env:NMHB_FAKE_LOG)) } else { @() }
         [string[]]$taskTrace = if (Test-Path "$taskProfile\diagnostic.log") { @([IO.File]::ReadAllLines("$taskProfile\diagnostic.log")) } else { @() }
         $taskRefresh = @([IO.File]::ReadAllLines($taskTimes) | ForEach-Object { [int]$_ })
-        $taskArrived = @($taskKeys -match ' down 20$').Count
+        $taskArrived = @($taskKeys -match ' down (20|E8)$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
         Write-Output ("KEYS $Platform$(if ($KoreanKey) { ' korean key' } elseif ($Swap) { ' Ctrl+C and Win+C' }) hold=${HoldMs}ms$(if ($ReleaseElsewhere) { ' released elsewhere' }) block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")

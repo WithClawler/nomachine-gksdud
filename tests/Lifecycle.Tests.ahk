@@ -124,7 +124,7 @@ try {
     bridge.output := "Control+Option+Space"
     bridge.KeyDown()
     Sleep(100)
-    Assert(bridge.sent.Length = 3 && bridge.sent[3].keys = "^!{Space}", "optional output routes correctly in unit test")
+    Assert(bridge.sent.Length = 3 && bridge.sent[3].keys = "^!{vkE8sc039}", "optional output routes correctly in unit test")
     bridge.KeyUp()
 
     mutexName := BridgeInstance.Name "-test-" DllCall("GetCurrentProcessId")

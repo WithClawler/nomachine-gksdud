@@ -260,7 +260,9 @@ class HangulBridge {
             return
         }
         this.Trace("SEND")
-        keys := this.output = "Control+Option+Space" ? "^!{Space}" : "^{Space}"
+        ; Ctrl+Alt+Space opens other Windows apps, Claude for one. NoMachine goes by
+        ; the scan code, so the Mac gets Space from a key that Windows has no use for.
+        keys := this.output = "Control+Option+Space" ? "^!{vkE8sc039}" : "^{Space}"
         this.EmitSwitch(keys)
     }
 

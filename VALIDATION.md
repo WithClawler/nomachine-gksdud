@@ -2,6 +2,19 @@
 
 공개 저장소: [WithClawler/nomachine-gksdud](https://github.com/WithClawler/nomachine-gksdud).
 
+## 0.2.3-alpha — 다음 입력 소스 단축키
+
+- `Control+Space`를 30ms 유지해도(0.2.2) 실제 연결에서 Mac 부하 평균이 23일 때 21회 중 여러 번 바뀌지 않거나 되돌아갔다.
+- `Control+Option+Space`의 `Space`를 Windows가 쓰지 않는 VK E8에 `Space`의 스캔 코드 39를 붙여 보내면 NoMachine이 Mac에 `Space`로 전달하고, `Ctrl+Alt+Space`를 쓰는 Windows 앱은 열리지 않았다. VK FF로는 전달되지 않았다.
+- 실제 연결에서 부하 평균 38일 때 23회 모두 번갈아 바뀌었다. 도착 뒤 바뀔 때까지 중간값 38ms, 한 번은 약 0.2초 넘게 걸렸다.
+
+## 0.2.2-alpha — 되돌아가는 전환
+
+- 0.2.1을 설치하고 누를 때마다 0.13초 뒤의 입력 소스를 읽자, Mac 부하 평균이 24일 때 41회 중 11회가 이전 상태였다. 아래 0.2.1 시험은 변경 알림만 세어 이 문제를 놓쳤다.
+- Mac에서 같은 키를 직접 만들어 재현했다. `Control`을 `Space` 뒤 2ms에 떼면 24회 중 16회, 6ms면 8회, 10ms면 1회 되돌아갔고 14~33ms에서는 120회 중 0회였다. 부하 평균이 31일 때는 14ms에서 18회 중 3회, 30ms에서 18회 중 2회가 0.28초 안에 바뀌지 않았다.
+- `Control+Option+Space`는 Mac에서 216회 모두 전환했다. 그러나 실제 PC에서는 Claude 데스크톱의 전역 단축키와 겹쳐 그 앱이 열렸고 Mac에는 `Space`가 도착하지 않았다.
+- `Control+Space`는 `Space`를 30ms 누른 뒤 뗀다.
+
 ## 0.2.1-alpha — 뗌 신호가 없는 한영키, 지연 단축
 
 실제 환경은 0.2.0과 같다. 한영키만 기록하는 수동 관찰로 사용자가 직접 누른 물리 키의 신호를 확인했다.

@@ -4,7 +4,7 @@ Windows 한영키로 NoMachine 원격 Mac의 입력 소스를 전환하는 작�
 Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 영감을 받았습니다.
 독립 프로젝트이며 NoMachine 또는 gksdud의 공식 구성품이 아닙니다.
 
-**0.2.2-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
+**0.2.3-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
 
 설치 파일/런타임 포함 ZIP의 자동 빌드 구성은 [BUILDING.md](BUILDING.md), 실제 검사 결과와 남은 제한은 [VALIDATION.md](VALIDATION.md)에 있습니다.
 
@@ -105,7 +105,7 @@ Mac 세션으로 확인된 프로세스의 창 중에서 제목이 ` - NoMachine
 ## 지원과 알려진 제한
 
 - 전달본에서 보고된 실기 환경: G5 KC의 한영키 VK15/SC138, AutoHotkey 2.0.28, NoMachine Windows client 9.6.3 / Mac server 9.10.3, macOS 27.0.1. 이번 변경의 Windows CI 검증과 별개입니다.
-- `Control+Space`(이전 입력 소스)는 Mac이 바쁘면 바뀌었다가 드물게 바로 되돌아갈 수 있습니다. macOS가 `Control`을 뗀 시점에 따라 다시 바꾸기 때문입니다. 입력 소스가 두 개라면 `Control+Option+Space`(다음 입력 소스)에서는 이 문제가 없습니다. 세 개 이상이면 `Control+Option+Space`는 차례로 넘어갑니다.
+- `Control+Space`(이전 입력 소스)는 Mac이 바쁘면 바뀌었다가 드물게 바로 되돌아갈 수 있습니다. macOS가 `Control`을 뗀 시점에 따라 다시 바꾸기 때문입니다. `Control+Option+Space`(다음 입력 소스)에는 이 문제가 없습니다. 입력 소스가 세 개 이상이면 차례로 넘어갑니다.
 - Mac이 입력 소스 전환을 F19로 설정했다면 기본 출력과 맞지 않습니다. 이번 환경에서는 NoMachine의 F19 전달이 확인되지 않아 첫 버전 출력으로 제공하지 않습니다.
 - Mac에서 gksdud 2.3.0을 함께 쓰면 전환할 때마다 약 2초 동안 원격 입력이 끊깁니다. NoMachine은 다른 앱이 만든 키를 Mac 앞에 있는 사람의 입력으로 보고 원격 키를 막습니다. gksdud의 `활성화`를 끄거나 [NoMachine 호환 옵션이 있는 빌드](https://github.com/WithClawler/gksdud/tree/feat/nomachine)를 쓰세요. Mac에서 키를 새로 만들어 보내는 다른 앱도 같은 영향을 줄 수 있습니다.
 - 처음부터 한영키가 개별 키 이벤트로 들어오지 않거나 오른쪽 Alt 등 보조키로만 들어오는 키보드는 이 버전의 키 감지 대상으로 지원하지 않습니다.

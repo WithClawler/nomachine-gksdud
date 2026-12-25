@@ -1,9 +1,13 @@
 # Changelog
 
+## 0.2.3-alpha
+
+- `Control+Option+Space`(입력 메뉴에서 다음 소스 선택)가 `Ctrl+Alt+Space`를 쓰는 Windows 앱(예: Claude 데스크톱)을 열지 않고 Mac에 바로 전달됩니다. 누른 뒤 약 45ms에 바뀌고 Mac이 바빠도 되돌아가지 않아, 입력 소스가 두 개라면 이쪽을 권장합니다.
+
 ## 0.2.2-alpha
 
 - 0.2.1에서 Mac이 바쁠 때 입력 소스가 바뀌었다가 바로 되돌아가던 문제를 고쳤습니다.
-- `Control+Option+Space`(입력 메뉴에서 다음 소스 선택)는 대기 없이 보냅니다. Mac의 입력 소스가 두 개라면 `Control+Space`보다 빠르고 되돌아가지 않아 권장합니다.
+- `Control+Option+Space`는 대기 없이 보냅니다.
 
 ## 0.2.1-alpha
 
