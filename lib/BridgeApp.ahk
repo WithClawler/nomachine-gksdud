@@ -38,8 +38,8 @@ class HangulBridge {
         this.lastTrayState := ""
         this.hiddenNoticeShown := IniRead(this.configFile, "Interface", "TrayNoticeShown", "0") = "1"
         this.pendingKey := this.key
-        this.downCallback := ObjBindMethod(this, "KeyDown")
-        this.upCallback := ObjBindMethod(this, "KeyUp")
+        this.downCallback := this.InOrder("KeyDown")
+        this.upCallback := this.InOrder("KeyUp")
         this.sendTimer := ObjBindMethod(this, "SendPending")
         this.refreshTimer := ObjBindMethod(this, "RefreshLoop")
         this.hookTimer := ObjBindMethod(this, "TakeKeysFirst")
@@ -63,6 +63,11 @@ class HangulBridge {
         if !quiet || this.key = ""
             this.ShowSettings()
     }
+
+    ; Key reports wait for the one before them. Without Critical, a report that
+    ; takes over 17 ms is interrupted by the release, and AutoHotkey drops the
+    ; next press of that key.
+    InOrder(method, args*) => (*) => (Critical(), this.%method%(args*))
 
     RegisterKey(key) {
         for hwnd in this.boundWindows
@@ -110,13 +115,13 @@ class HangulBridge {
             Hotkey("$" this.registeredKey " up", this.upCallback, state)
         }
         for key in HangulBridge.Swaps {
-            Hotkey("*" key, ObjBindMethod(this, "SwapDown", key), this.swap ? state : "Off")
-            Hotkey("*" key " up", ObjBindMethod(this, "SwapUp", key, true), this.swap ? state : "Off")
+            Hotkey("*" key, this.InOrder("SwapDown", key), this.swap ? state : "Off")
+            Hotkey("*" key " up", this.InOrder("SwapUp", key, true), this.swap ? state : "Off")
         }
         HotIfWinActive()
         ; A modifier held in the Mac window can be let go in any other.
         for key in HangulBridge.Swaps
-            Hotkey("~*" key " up", ObjBindMethod(this, "SwapUp", key, false), this.swap ? "On" : "Off")
+            Hotkey("~*" key " up", this.InOrder("SwapUp", key, false), this.swap ? "On" : "Off")
     }
 
     SwapDown(key, *) {
