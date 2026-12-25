@@ -31,6 +31,8 @@ if EnvGet("NMHB_DEBUG") = "1" {
 SetKeyDelay(10, 10)
 ; A held 한/영 key sends about 90 events a second; the default limit answers that with a warning box.
 A_HotkeyInterval := 0
+; Hides a Windows key from the Start menu. The default is Control, which would reach the Mac with every Command.
+A_MenuMaskKey := "vkE8"
 app := HangulBridge()
 Persistent()
 ; Existing users start from their saved profile; --settings explicitly opens UI.

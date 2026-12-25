@@ -1,7 +1,8 @@
 # Counts how many Hangul presses the real bridge turns into Control+Space in a NoMachine-like window.
 # -BlockMs makes every connection check stall that long, as a busy or slow PC does.
 # With -Platform other than macOS, every press must pass through untouched instead.
-param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [switch]$ReleaseElsewhere, [switch]$KoreanKey, [int]$LogMegabytes = 0,
+# -Swap presses Ctrl+C and Win+C instead, on a connection recognized only after NoMachine has grabbed the keyboard.
+param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$HoldMs = 60, [switch]$ReleaseElsewhere, [switch]$KoreanKey, [switch]$Swap, [int]$LogMegabytes = 0,
     [string]$Platform = 'macOS', [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = 'Stop'
 $taskOriginalLocal = $env:LOCALAPPDATA
@@ -32,26 +33,36 @@ foreach ($taskBlock in $BlockMs) {
         $env:NMHB_FAKE_TITLE = "studio, $Platform 27 - NoMachine"
         $env:NMHB_FAKE_LOG = Join-Path $taskRoot 'keys.log'
         $env:NMHB_FAKE_AWAY = if ($ReleaseElsewhere) { '1' } else { $null }
+        $env:NMHB_FAKE_GRAB = if ($Swap) { '2500' } else { $null }
         $taskPlayer = Start-Process $taskPlayerExe -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\FakePlayer.ahk') + '" --session "' + $taskNxs + '"') -PassThru
         $taskStarted.Add($taskPlayer)
         $taskFolder = Join-Path $taskRoot ("nx\R-host-$($taskPlayer.Id)-" + [guid]::NewGuid().ToString('N'))
         [IO.Directory]::CreateDirectory($taskFolder) | Out-Null
         $taskPadding = ("Info: padding line for a long session log.`n" * [int]($LogMegabytes * 1MB / 43))
         [IO.File]::WriteAllText("$taskFolder\session", "$($taskPlayer.Id) 1 $($taskPlayer.StartTime.ToString('yyyy-MM-dd HH:mm:ss')) 1.000 ClientSession: Going to start session '$taskNxs'.`nSession: Session started at now.`n$taskPadding")
-        [IO.File]::WriteAllText("$taskFolder\connection", "NX> 106 NXSERVER-9.11.7 OS: $Platform 27 HW: PC`nNX> 884 Agent mode: $Platform`n")
+        $taskConnection = "NX> 106 NXSERVER-9.11.7 OS: $Platform 27 HW: PC`nNX> 884 Agent mode: $Platform`n"
+        if (!$Swap) { [IO.File]::WriteAllText("$taskFolder\connection", $taskConnection) }
 
         $env:LOCALAPPDATA = Join-Path $taskRoot 'profile'
         $taskProfile = Join-Path $env:LOCALAPPDATA 'NoMachineHangulBridge'
         [IO.Directory]::CreateDirectory($taskProfile) | Out-Null
-        [IO.File]::WriteAllText("$taskProfile\settings.ini", "[Mapping]`r`nKey=$(if ($KoreanKey) { 'vk15sc072' } else { 'vk15sc138' })`r`nOutput=Control+Space`r`n[Detection]`r`nLogRoot=$taskRoot\nx`r`n[Interface]`r`nTrayNoticeShown=1`r`n", [Text.Encoding]::Unicode)
+        [IO.File]::WriteAllText("$taskProfile\settings.ini", "[Mapping]`r`nKey=$(if ($KoreanKey) { 'vk15sc072' } else { 'vk15sc138' })`r`nOutput=Control+Space`r`nSwapCtrlCmd=$([int][bool]$Swap)`r`n[Detection]`r`nLogRoot=$taskRoot\nx`r`n[Interface]`r`nTrayNoticeShown=1`r`n", [Text.Encoding]::Unicode)
         $env:NMHB_DEBUG = '1'
         $taskStarted.Add((Start-Process $Runtime -ArgumentList ('/ErrorStdOut "' + $taskEntry + '" --quiet') -PassThru -RedirectStandardOutput "$taskRoot\app.out" -RedirectStandardError "$taskRoot\app.err"))
         Start-Sleep -Milliseconds (3500 + 2 * $taskBlock)
-        $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses $($HoldMs + 300) $HoldMs$(if ($KoreanKey) { ' korean' })") -PassThru
+        if ($Swap) {
+            [IO.File]::WriteAllText("$taskFolder\connection", $taskConnection)
+            Start-Sleep -Milliseconds 3500
+        }
+        $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses $($HoldMs + 300) $HoldMs$(if ($KoreanKey) { ' korean' } elseif ($Swap) { ' chords' })") -PassThru
         $taskStarted.Add($taskSender)
         if (!$taskSender.WaitForExit(60000)) { throw 'Key sender timed out.' }
         # Presses caught during a slow check are sent after it; wait for all, then for any extra.
-        $taskLines = $Presses * $(if ($Platform -eq 'macOS') { 4 } else { 2 })
+        $taskCtrlC = 'down 11 down 43 up 43 up 11'
+        $taskWinC = 'down 5B down 43 up 43 up 5B'
+        $taskExpected = if ($Swap) { if ($Platform -eq 'macOS') { "$taskWinC $taskCtrlC" } else { "$taskCtrlC $taskWinC" } }
+            elseif ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
+        $taskLines = $Presses * ($taskExpected -split ' ').Count / 2
         for ($taskWait = 0; $taskWait -lt 60; $taskWait++) {
             if ((Test-Path $env:NMHB_FAKE_LOG) -and @(Get-Content $env:NMHB_FAKE_LOG).Count -ge $taskLines) { break }
             Start-Sleep -Milliseconds 200
@@ -64,16 +75,15 @@ foreach ($taskBlock in $BlockMs) {
         $taskArrived = @($taskKeys -match ' down 20$').Count
         $taskRaw = @($taskKeys -match ' down 15$').Count
         $taskStat = $taskRefresh | Measure-Object -Average -Maximum
-        Write-Output ("KEYS $Platform$(if ($KoreanKey) { ' korean key' }) hold=${HoldMs}ms$(if ($ReleaseElsewhere) { ' released elsewhere' }) block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
+        Write-Output ("KEYS $Platform$(if ($KoreanKey) { ' korean key' } elseif ($Swap) { ' Ctrl+C and Win+C' }) hold=${HoldMs}ms$(if ($ReleaseElsewhere) { ' released elsewhere' }) block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
         Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
         Write-Output (Get-Content "$taskRoot\app.out", "$taskRoot\app.err" | Where-Object { $_ })
         $taskOrder = @($taskKeys | ForEach-Object { ($_ -split ' ', 2)[1] }) -join ' '
-        $taskExpected = if ($Platform -eq 'macOS') { 'down 11 down 20 up 20 up 11' } else { 'down 15 up 15' }
         if ($taskOrder -ne ((@($taskExpected) * $Presses) -join ' ')) { $taskFailed += "block=$taskBlock"; Write-Output "ORDER $($taskKeys -join ' ; ')"; Write-Output "TRACE $(@($taskTrace | Where-Object { $_ -notmatch 'armed=0 gap=(\d|\d\d)$|UP held=\d$' }) -join ' ; ')" }
     } finally {
         foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
         $env:LOCALAPPDATA = $taskOriginalLocal
-        $env:NMHB_DEBUG = $null; $env:NMHB_FAKE_LOG = $null; $env:NMHB_FAKE_AWAY = $null; $env:NMHB_FAKE_TITLE = $null
+        $env:NMHB_DEBUG = $null; $env:NMHB_FAKE_LOG = $null; $env:NMHB_FAKE_AWAY = $null; $env:NMHB_FAKE_TITLE = $null; $env:NMHB_FAKE_GRAB = $null
         Remove-Item -LiteralPath $taskRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

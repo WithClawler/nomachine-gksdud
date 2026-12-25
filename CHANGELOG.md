@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-alpha
+
+- `Mac 창에서 Ctrl과 Win(Cmd) 바꾸기` 설정을 추가했습니다. 켜면 NoMachine의 Mac 창에서 `Ctrl+C`가 `Cmd+C`로, `Win+C`가 `Control+C`로 들어갑니다. Windows 앱에서는 바뀌지 않으며 기본값은 꺼짐입니다.
+
 ## 0.1.9-alpha
 
 - 저장된 연결로 접속하면 `Mac 연결됨`으로 표시되면서도 한영키가 전혀 동작하지 않던 문제를 고쳤습니다. 이때 NoMachine 창 제목은 연결 파일 이름이 아니라 `서버 이름, macOS 버전`입니다.

@@ -2,6 +2,19 @@
 
 공개 저장소: [WithClawler/nomachine-gksdud](https://github.com/WithClawler/nomachine-gksdud).
 
+## 0.2.0-alpha — Mac 창에서 Ctrl과 Win(Cmd) 바꾸기
+
+실제 환경은 0.1.9와 같다. Mac에는 gksdud 없이 macOS 기본 단축키만 두었다. 다른 프로세스에서 조합키를 입력하고, Mac에 띄운 시험 창이 받은 키를 셌다.
+
+- 다른 창에 다녀오기를 섞어 `Ctrl` 조합 36회, `Win` 조합 18회: 54회 모두 `Command`·`Control` 조합으로 한 번씩 도착했다.
+- 시험 창에서 `Ctrl+A`·`C`·`V`가 전체 선택·복사·붙여넣기로 동작했다. `Ctrl`을 누른 채 `C`·`V`·`V`, `Ctrl+Shift+C`도 맞게 들어갔다.
+- 바꾸기를 켠 상태에서 한영키 짧게 9회와 길게 1회: 10회 모두 한 번씩 전환.
+- `Ctrl+L`·`Win+L`에서 PC가 잠기지 않았고, `Ctrl`을 누른 채 다른 창으로 옮겨도 눌린 채 남은 키가 없었다.
+- NoMachine은 창이 앞으로 온 뒤 약 0.55초에 키보드 훅을 맨 앞에 다시 건다. 그 뒤 브리지 훅을 한 번 앞으로 옮긴다. 1.5초마다 옮기던 초안에서는 그 순간에 누른 키가 빠졌다.
+- 다른 창에서 뗀 `Win`을 NoMachine은 눌린 것으로 알고 다음 `Win`을 Mac에 보내지 않았다. Mac 창으로 돌아올 때 뗌을 다시 보낸다.
+- `tests/KeyDelivery.Tests.ps1 -Swap`은 Windows 키를 가로채는 대역 창을 띄우고, 키보드를 잡은 뒤에야 연결이 인식되는 경우를 검사한다.
+- 확인하지 않은 범위: 손으로 누른 물리 키, `Ctrl`을 누른 채 하는 마우스 클릭.
+
 ## 0.1.9-alpha — 저장된 연결 인식, 길게 누름, 버전 표시
 
 실제 환경: Windows 11 Pro, NoMachine 9.11.7(`Grab keyboard input` 켬, 전체 화면), 원격 macOS 27.2.1. 노머신 창을 앞에 두고 다른 프로세스에서 VK15/SC072를 0.375초 간격으로 입력하고, Mac에서 도착한 키와 입력 소스 변경을 셌다.

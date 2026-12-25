@@ -2,6 +2,9 @@
 #Include SettingsView.ahk
 
 class HangulBridge {
+    ; NoMachine sends the Windows key to a Mac as Command.
+    static Swaps := Map("LCtrl", "LWin", "RCtrl", "RWin", "LWin", "LCtrl", "RWin", "RCtrl")
+
     __New(dataDir := "") {
         this.dataDir := dataDir != "" ? dataDir : EnvGet("LOCALAPPDATA") "\NoMachineHangulBridge"
         this.debug := EnvGet("NMHB_DEBUG") = "1"
@@ -12,6 +15,10 @@ class HangulBridge {
         this.output := IniRead(this.configFile, "Mapping", "Output", "Control+Space")
         if this.output != "Control+Space" && this.output != "Control+Option+Space"
             this.output := "Control+Space"
+        this.swap := IniRead(this.configFile, "Mapping", "SwapCtrlCmd", "0") = "1"
+        this.swapped := Map()
+        this.releasedAway := Map()
+        this.grabbed := true
         logRoot := IniRead(this.configFile, "Detection", "LogRoot", EnvGet("USERPROFILE") "\.nx")
         this.detector := NxDetector(logRoot)
         this.enabled := true
@@ -35,6 +42,7 @@ class HangulBridge {
         this.upCallback := ObjBindMethod(this, "KeyUp")
         this.sendTimer := ObjBindMethod(this, "SendPending")
         this.refreshTimer := ObjBindMethod(this, "RefreshLoop")
+        this.hookTimer := ObjBindMethod(this, "TakeKeysFirst")
         this.startupLink := BridgeStartup.Path
     }
 
@@ -51,6 +59,7 @@ class HangulBridge {
         this.trayReady := true
         this.UpdateStatus()
         SetTimer(this.refreshTimer, -1500)
+        this.WatchForeground()
         if !quiet || this.key = ""
             this.ShowSettings()
     }
@@ -76,7 +85,7 @@ class HangulBridge {
         ; has to wait for the main thread, and presses made while a connection
         ; check kept that thread busy for a second went to NoMachine unmapped.
         windows := Map()
-        if this.enabled && this.registeredKey != "" {
+        if this.enabled && (this.registeredKey != "" || this.swap) {
             for hwnd in this.detector.MacWindows()
                 windows[hwnd] := true
         }
@@ -85,18 +94,89 @@ class HangulBridge {
                 this.SetHotkeys(hwnd, "Off")
         }
         for hwnd in windows {
-            if !this.boundWindows.Has(hwnd)
+            if !this.boundWindows.Has(hwnd) {
                 this.SetHotkeys(hwnd, "On")
+                SetTimer(this.hookTimer, -650)
+            }
         }
         this.boundWindows := windows
     }
 
     SetHotkeys(hwnd, state) {
         HotIfWinActive("ahk_id " hwnd)
-        Hotkey("$" this.registeredKey, this.downCallback, state)
-        Hotkey("$" this.registeredKey " up", this.upCallback, state)
+        if this.registeredKey != "" {
+            Hotkey("$" this.registeredKey, this.downCallback, state)
+            Hotkey("$" this.registeredKey " up", this.upCallback, state)
+        }
+        for key in HangulBridge.Swaps
+            Hotkey("*" key, ObjBindMethod(this, "SwapDown", key), this.swap ? state : "Off")
         HotIfWinActive()
+        ; A modifier held in the Mac window can be let go in any other.
+        for key in HangulBridge.Swaps
+            Hotkey("~*" key " up", ObjBindMethod(this, "SwapUp", key), this.swap ? "On" : "Off")
     }
+
+    SwapDown(key, *) {
+        if this.swapped.Has(key)
+            return
+        SetKeyDelay(-1, -1)
+        send := HangulBridge.Swaps[key]
+        this.SendKeys("{Blind}{" send " DownR}")
+        ; NoMachine keeps the Windows key from Windows only while it grabs the
+        ; keyboard. Without that, Ctrl+L would lock this PC: undo it, unseen by
+        ; the Start menu, and leave the key as it is.
+        if InStr(send, "Win") {
+            grabbedBefore := this.grabbed
+            this.grabbed := !this.WindowsSees(send)
+            if this.grabbed && !grabbedBefore
+                SetTimer(this.hookTimer, -650)
+            if !this.grabbed {
+                this.SendKeys("{Blind}{vkE8}{" send " up}{" key " DownR}")
+                send := key
+            }
+        }
+        this.swapped[key] := send
+        this.Trace("SWAP " key ">" send)
+    }
+
+    SwapUp(key, *) {
+        if !this.swapped.Has(key)
+            return
+        SetKeyDelay(-1, -1)
+        sent := this.swapped.Delete(key)
+        this.SendKeys("{Blind}{" sent " up}")
+        if !this.InMacWindow()
+            this.releasedAway[sent] := true
+        this.Trace("SWAP " key " up")
+    }
+
+    InMacWindow() => this.boundWindows.Has(WinExist("A"))
+
+    WatchForeground() {
+        ; NoMachine puts its keyboard hook in front 0.55 s after its window gets the
+        ; focus, and keeps the Windows key to itself. The last hook goes first.
+        changed := (hook, event, hwnd, *) => this.boundWindows.Has(hwnd) && SetTimer(this.hookTimer, -650)
+        DllCall("SetWinEventHook", "uint", 3, "uint", 3, "ptr", 0, "ptr", CallbackCreate(changed, "F", 7), "uint", 0, "uint", 0, "uint", 0, "ptr")
+    }
+
+    TakeKeysFirst() {
+        if !this.swap || !this.InMacWindow()
+            return
+        ; Between keys only: one that comes while the hook moves would slip by.
+        if A_TimeIdleKeyboard < 100 || this.swapped.Count
+            return SetTimer(this.hookTimer, -100)
+        InstallKeybdHook(true, true)
+        ; NoMachine still takes a key let go in another window for held, and would
+        ; not pass its next press to the Mac.
+        SetKeyDelay(-1, -1)
+        for key in this.releasedAway
+            this.SendKeys("{Blind}{" key " up}")
+        this.releasedAway := Map()
+    }
+
+    WindowsSees(key) => DllCall("GetAsyncKeyState", "int", GetKeyVK(key), "short") < 0
+
+    SendKeys(keys) => SendEvent(keys)
 
     KeyDown(*) {
         now := this.EventTime()
@@ -301,6 +381,7 @@ class HangulBridge {
             MsgBox("로그 폴더 없음 · 연결 설정 확인", "NoMachine Hangul Bridge")
             return
         }
+        this.swap := this.swapControl.Value = 1
         this.RegisterKey(this.pendingKey)
         this.key := this.pendingKey
         this.output := this.outputControl.Text
@@ -308,6 +389,7 @@ class HangulBridge {
         DirCreate(this.dataDir)
         IniWrite(this.key, this.configFile, "Mapping", "Key")
         IniWrite(this.output, this.configFile, "Mapping", "Output")
+        IniWrite(this.swap ? "1" : "0", this.configFile, "Mapping", "SwapCtrlCmd")
         IniWrite(root, this.configFile, "Detection", "LogRoot")
         BridgeStartup.Set(this.autoControl.Value, this.startupLink)
         this.Refresh()
@@ -325,6 +407,8 @@ class HangulBridge {
             return {id: "error", label: "연결 조회 실패", color: "2563EB", icon: "waiting"}
         for pid, record in this.detector.records {
             ; Connected is only worth saying when the key works in its window.
+            if record.ok && record.windows.Length && this.swap && !this.grabbed
+                return {id: "grab", label: "키보드 잡기 꺼짐 · Ctrl+Alt+K", color: "2563EB", icon: "waiting"}
             if record.ok && record.windows.Length
                 return {id: "ready", label: "Mac 연결됨", color: "0F766E", icon: "ready"}
         }

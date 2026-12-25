@@ -13,6 +13,17 @@ class NoticeBridge extends HangulBridge {
         this.notices += 1
     }
 }
+; Records what the swap would send. The Windows key reaches Windows only while NoMachine does not grab the keyboard.
+class SwapBridge extends HangulBridge {
+    sent := "", inMac := true, grabbing := true
+    SendKeys(keys) => this.sent .= StrReplace(keys, "{Blind}")
+    WindowsSees(key) => !this.grabbing
+    InMacWindow() => this.inMac
+    Take() {
+        sent := this.sent, this.sent := ""
+        return sent
+    }
+}
 Assert(condition, label) {
     global tests
     if !condition {
@@ -123,6 +134,35 @@ try {
     bridge := HangulBridge(taskDir)
     Assert(bridge.key = "", "malformed key disabled")
     Assert(!!FileExist(bridge.startupLink) = startupExisted, "tests do not alter startup")
+    Assert(!bridge.swap, "Ctrl and Win stay as they are unless chosen")
+    IniWrite("1", taskDir "\settings.ini", "Mapping", "SwapCtrlCmd")
+    swap := SwapBridge(taskDir)
+    swap.key := "vk15sc138"
+    Assert(swap.swap, "the swap choice is restored")
+    for pair in [["LCtrl", "LWin"], ["RCtrl", "RWin"], ["LWin", "LCtrl"], ["RWin", "RCtrl"]] {
+        swap.SwapDown(pair[1]), swap.SwapDown(pair[1])
+        Assert(swap.Take() = "{" pair[2] " DownR}", pair[1] " held down is sent once as " pair[2])
+        swap.SwapUp(pair[1]), swap.SwapUp(pair[1])
+        Assert(swap.Take() = "{" pair[2] " up}", pair[1] " let go releases " pair[2] " once")
+    }
+    swap.SwapDown("LCtrl"), swap.inMac := false, swap.SwapUp("LCtrl")
+    Assert(swap.Take() = "{LWin DownR}{LWin up}", "a key let go in another window is released there")
+    swap.TakeKeysFirst()
+    Assert(swap.Take() = "", "nothing is sent to another window")
+    swap.inMac := true, swap.TakeKeysFirst(), swap.TakeKeysFirst()
+    Assert(swap.Take() = "{LWin up}", "the Mac window hears of that release once")
+    swap.grabbing := false, swap.SwapDown("LCtrl")
+    Assert(swap.Take() = "{LWin DownR}{vkE8}{LWin up}{LCtrl DownR}", "without the keyboard grab Ctrl stays Ctrl and Windows gets no Win shortcut")
+    swap.detector.records := Map(1, {ok: true, windows: [1]})
+    Assert(swap.RunState().id = "grab", "a missing keyboard grab is shown")
+    swap.SwapUp("LCtrl")
+    Assert(swap.Take() = "{LCtrl up}", "the key that was sent is the one released")
+    swap.grabbing := true, swap.SwapDown("LCtrl"), swap.SwapUp("LCtrl")
+    Assert(swap.RunState().id = "ready", "the grab coming back clears the notice")
+    SetTimer(swap.hookTimer, 0)
+    swap.ShowSettings(false)
+    Assert(swap.swapControl.Value = 1, "settings show the swap choice")
+    swap.window.Destroy()
     for state in ["ready", "waiting", "paused"] {
         iconPath := A_ScriptDir "\..\assets\bridge-" state ".ico"
         for size in [16, 20, 24, 32, 40, 48, 64, 128, 256] {

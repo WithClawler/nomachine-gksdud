@@ -31,13 +31,15 @@ class BridgeSettingsView {
         this.Text(this.window, "x306 y164 w212 h24", "Mac 전환 단축키", 11, , true)
         bridge.outputControl := this.window.AddDropDownList("x306 y213 w212 r2 Choose" (bridge.output = "Control+Space" ? 1 : 2), ["Control+Space", "Control+Option+Space"])
 
-        this.Surface(this.window, 24, 276, 512, 54)
-        bridge.autoControl := this.window.AddCheckbox("x42 y289 w300 h28 BackgroundFFFFFF", "Windows 로그인 시 실행")
+        this.Surface(this.window, 24, 276, 512, 88)
+        bridge.swapControl := this.window.AddCheckbox("x42 y289 w300 h28 BackgroundFFFFFF", "Mac 창에서 Ctrl과 Win(Cmd) 바꾸기")
+        bridge.swapControl.Value := bridge.swap
+        bridge.autoControl := this.window.AddCheckbox("x42 y323 w300 h28 BackgroundFFFFFF", "Windows 로그인 시 실행")
         bridge.autoControl.Value := !!BridgeStartup.Read(bridge.startupLink)
-        this.Button(this.window, "x414 y288 w104 h30", "연결 설정", (*) => this.ShowDetails(), "soft")
+        this.Button(this.window, "x414 y305 w104 h30", "연결 설정", (*) => this.ShowDetails(), "soft")
 
-        this.Button(this.window, "x24 y346 w104 h36", "앱 종료", (*) => ExitApp(), "secondary", "F4F6F8")
-        bridge.saveControl := this.Button(this.window, "x416 y346 w120 h36", "저장 후 닫기", ObjBindMethod(bridge, "SaveSettings"), "primary", "F4F6F8")
+        this.Button(this.window, "x24 y380 w104 h36", "앱 종료", (*) => ExitApp(), "secondary", "F4F6F8")
+        bridge.saveControl := this.Button(this.window, "x416 y380 w120 h36", "저장 후 닫기", ObjBindMethod(bridge, "SaveSettings"), "primary", "F4F6F8")
         ; Keep a real default button and native keyboard navigation.
         bridge.saveControl.Opt("Default")
         this.window.OnEvent("Close", (*) => bridge.HideSettings())
@@ -45,7 +47,7 @@ class BridgeSettingsView {
     }
 
     Show(visible := true) {
-        this.window.Show((visible ? "" : "Hide ") "w560 h402")
+        this.window.Show((visible ? "" : "Hide ") "w560 h436")
     }
 
     CreateDetails() {

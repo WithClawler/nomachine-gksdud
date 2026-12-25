@@ -21,13 +21,15 @@ jobs:
           - -BlockMs 1200
           - -BlockMs 2500
           - -BlockMs 0,1200 -Platform Windows
+          - -Swap
+          - -Swap -Platform Windows
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Press the Hangul key 20 times through the running bridge
+      - name: Press the keys through the running bridge
         shell: pwsh
         run: |
           $ahk = (Get-Content build-dependencies.json -Raw | ConvertFrom-Json).autohotkey

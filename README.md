@@ -4,7 +4,7 @@ Windows 한영키로 NoMachine 원격 Mac의 입력 소스를 전환하는 작�
 Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 영감을 받았습니다.
 독립 프로젝트이며 NoMachine 또는 gksdud의 공식 구성품이 아닙니다.
 
-**0.1.9-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
+**0.2.0-alpha · Windows용 · 설치판과 portable에는 AutoHotkey runtime 포함**
 
 설치 파일/런타임 포함 ZIP의 자동 빌드 구성은 [BUILDING.md](BUILDING.md), 실제 검사 결과와 남은 제한은 [VALIDATION.md](VALIDATION.md)에 있습니다.
 
@@ -19,6 +19,21 @@ Mac 한영 전환 도구 [gksdud](https://github.com/codingnoye/gksdud)에서 �
 예약된 전송 전에 다른 창으로 이동하면 전송을 취소합니다. 전역 Scancode Map과 레지스트리 키 매핑을 변경하지 않습니다.
 
 gksdud나 SSH는 필요 없습니다. 이 도구는 Mac 입력기를 직접 변경하지 않고 NoMachine을 통해 키보드 단축키를 보냅니다.
+
+## Ctrl과 Cmd 바꾸기
+
+설정의 **Mac 창에서 Ctrl과 Win(Cmd) 바꾸기**를 켜고 저장하면, Mac 창에서 Windows처럼 `Ctrl+C`·`Ctrl+V`로 복사하고 붙여 넣을 수 있습니다. 기본값은 꺼짐입니다.
+
+| Windows 키보드 | Mac에서 받는 키 |
+| --- | --- |
+| `Ctrl` | `Command` |
+| `Win` | `Control` (터미널의 `Control+C`는 `Win+C`) |
+
+- Windows 앱과 Windows·Linux 원격 창에서는 바꾸지 않습니다. 한영키는 그대로 동작합니다.
+- NoMachine의 **Grab keyboard input**(`Ctrl+Alt+K`)이 켜져 있어야 합니다. 꺼져 있으면 Windows 키가 이 PC에 작용하므로 `Ctrl`을 바꾸지 않고, 상태에 `키보드 잡기 꺼짐`을 표시합니다.
+- NoMachine의 **Swap Control and Command modifiers**는 끄세요. 둘 다 켜면 두 번 바뀌어 원래대로 돌아갑니다.
+- NoMachine 단축키도 바뀝니다. 예를 들어 창 최소화는 `Win+Alt+M`입니다.
+- Mac 창으로 옮긴 직후 약 0.5초 동안은 `Ctrl`이 그대로 들어갑니다. NoMachine이 그때까지 키보드를 잡지 않기 때문입니다.
 
 ## 시작하기
 

@@ -12,6 +12,9 @@ other.Show("w200 h100 NoActivate")
 away := false
 SetTimer(() => away || WinActive("ahk_id " player.Hwnd) || WinActivate("ahk_id " player.Hwnd), 100)
 SetTimer(() => ExitApp(), -90000)
+; NoMachine keeps the Windows key from Windows with a hook that it adds after its window opens.
+if EnvGet("NMHB_FAKE_GRAB") != ""
+    SetTimer(() => DllCall("SetWindowsHookExW", "int", 13, "ptr", CallbackCreate(TakeWindowsKey, "F", 3), "ptr", DllCall("GetModuleHandleW", "ptr", 0, "ptr"), "uint", 0, "ptr"), -Integer(EnvGet("NMHB_FAKE_GRAB")))
 ; Keys that arrive while a slow disk holds up the file would go unrecorded.
 recorded := ""
 SetTimer(WriteKeys, 50)
@@ -21,6 +24,15 @@ WriteKeys() {
     text := recorded, recorded := ""
     if text != ""
         FileAppend(text, keyLog)
+}
+
+TakeWindowsKey(code, message, event) {
+    global recorded
+    vk := NumGet(event, "uint")
+    if code < 0 || (vk != 0x5B && vk != 0x5C) || !WinActive("ahk_id " player.Hwnd)
+        return DllCall("CallNextHookEx", "ptr", 0, "int", code, "ptr", message, "ptr", event, "ptr")
+    recorded .= A_TickCount " " (message & 1 ? "up" : "down") " " Format("{:02X}", vk) "`n"
+    return 1
 }
 
 RecordKey(wParam, lParam, message, hwnd) {
