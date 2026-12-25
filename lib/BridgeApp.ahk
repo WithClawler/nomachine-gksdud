@@ -23,6 +23,7 @@ class HangulBridge {
         this.window := false
         SplitPath(A_LineFile, , &sourceDir)
         this.assetsDir := sourceDir "\..\assets"
+        this.version := Trim(FileRead(sourceDir "\..\VERSION"), " `t`r`n")
         this.trayReady := false
         this.lastTrayState := ""
         this.hiddenNoticeShown := IniRead(this.configFile, "Interface", "TrayNoticeShown", "0") = "1"

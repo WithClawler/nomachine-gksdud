@@ -15,7 +15,8 @@ class BridgeSettingsView {
         this.window.MarginY := 0
         this.logo := this.window.AddPicture("x24 y20 w40 h40 BackgroundTrans", bridge.assetsDir "\bridge-waiting.png")
         this.logoState := ""
-        this.Text(this.window, "x76 y24 w460 h32", "NoMachine Hangul Bridge", 19, , true)
+        this.Text(this.window, "x76 y24 w344 h32", "NoMachine Hangul Bridge", 19, , true)
+        this.versionLabel := this.Text(this.window, "x424 y34 w112 h20 Right", "v" bridge.version, 9, "596B78")
 
         this.statusSurface := this.Surface(this.window, 24, 80, BridgeSettingsView.StatusWidth, BridgeSettingsView.StatusHeight, "EAF1FE")
         bridge.runLabel := this.Text(this.window, "x42 y94 w360 h29", "", 14, "0F766E", true)

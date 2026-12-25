@@ -61,6 +61,7 @@ try {
     bridge.capturing := false
     bridge.ShowSettings(false)
     Assert(bridge.window.Hwnd != 0, "settings GUI builds")
+    Assert(bridge.settingsView.versionLabel.Text = "v" Trim(FileRead(A_ScriptDir "\..\VERSION"), "`r`n"), "settings show the packaged version")
     Assert(!DllCall("IsWindowVisible", "ptr", bridge.window.Hwnd), "test GUI stays hidden")
     Assert(bridge.outputControl.Text = "Control+Space", "shortcut dropdown initialized")
     Assert(bridge.settingsView.LogRoot() = EnvGet("USERPROFILE") "\.nx", "unopened details preserve the default log folder")

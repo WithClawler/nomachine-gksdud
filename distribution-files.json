@@ -43,6 +43,7 @@
     "tests/SessionDetector.Tests.ahk",
     "tools/Build.ps1",
     "tools/BuildIcons.ps1",
+    "tools/CaptureSettings.ps1",
     "tools/PreviewIconConcepts.ps1",
     "tools/Test-Install.ps1",
     "tools/Test-Packages.ps1"
