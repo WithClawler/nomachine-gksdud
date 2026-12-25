@@ -16,7 +16,7 @@ Loop count {
     started := A_TickCount
     Press()
     DllCall("Sleep", "uint", Min(hold, 500))
-    while A_TickCount - started < hold {
+    while hold > 500 && A_TickCount - started < hold {
         Press()
         DllCall("Sleep", "uint", 33)
     }
