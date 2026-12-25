@@ -27,7 +27,8 @@ if EnvGet("NMHB_DEBUG") = "1" {
     WriteOutput("BOOT")
     OnExit((reason, code) => WriteOutput("EXIT " reason " " code))
 }
-SetKeyDelay(40, 50)
+; Long enough that macOS never switches back (0 ms did), short enough that the next letter is rarely typed under Control.
+SetKeyDelay(10, 10)
 ; A held 한/영 key sends about 90 events a second; the default limit answers that with a warning box.
 A_HotkeyInterval := 0
 app := HangulBridge()
