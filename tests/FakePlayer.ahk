@@ -2,9 +2,8 @@
 #SingleInstance Off
 ; Stands in for a NoMachine desktop window: run by a runtime copy named nxplayer.exe, it records the keys that reach it.
 ; Usage: nxplayer.exe FakePlayer.ahk --session <file.nxs>
-SplitPath(A_Args[2], , , , &stem)
 keyLog := EnvGet("NMHB_FAKE_LOG")
-player := Gui(, stem " - NoMachine")
+player := Gui(, EnvGet("NMHB_FAKE_TITLE"))
 player.Show("w400 h200")
 for message in [0x100, 0x101, 0x104, 0x105]
     OnMessage(message, RecordKey)

@@ -25,6 +25,14 @@ class TargetStub {
     StillCurrent(origin) => NxEvidence.SameTarget(origin, this.target)
 }
 class ObservedBridge extends HangulBridge {
+    ; Tests call the handlers directly, so no window message carries the time.
+    clock := 0
+    EventTime() => this.clock ? this.clock : A_TickCount
+    Pulse(at) {
+        this.clock := at
+        this.KeyDown()
+        this.KeyUp()
+    }
     EmitSwitch(keys) {
         this.sent.Push({keys: keys, tick: A_TickCount})
     }
@@ -34,7 +42,7 @@ root := A_Temp "\nmhb-lifecycle-" DllCall("GetCurrentProcessId")
 DirCreate(root)
 try {
     bridge := ObservedBridge(root)
-    bridge.sent := []
+    bridge.sent := [], bridge.repeatDelay := 500
     bridge.detector := TargetStub()
     bridge.RememberKey("vkF2sc070")
     Assert(IniRead(root "\settings.ini", "Mapping", "Key") = "vkF2sc070", "non-VK15 measurement persists immediately")
@@ -61,9 +69,12 @@ try {
     Sleep(100)
     Assert(bridge.sent.Length = 2, "short tap also sends once")
     Loop 3 {
+        bridge.clock := A_TickCount + A_Index * 200
         bridge.KeyDown()
+        bridge.clock += 60
         bridge.KeyUp()
     }
+    bridge.clock := 0, bridge.lastDown := 0
     Sleep(100)
     Assert(bridge.sent.Length = 5, "presses queued behind a slow check each send once")
     bridge.sent := [bridge.sent[1], bridge.sent[2]]
@@ -89,6 +100,38 @@ try {
     bridge.KeyDown()
     Assert(!bridge.armed, "paused bridge does not arm")
     bridge.enabled := true
+
+    ; A Korean 한/영 key: down and up together, then repeats while it is held.
+    bridge.sent := [], bridge.repeatDelay := 250
+    now := A_TickCount
+    bridge.Pulse(now)
+    Sleep(60)
+    Assert(bridge.sent.Length = 1, "a key without a held state sends at once")
+    for offset in [252, 285, 318, 351, 384]
+        bridge.Pulse(now + offset)
+    Sleep(150)
+    Assert(bridge.sent.Length = 1, "repeats while held never switch back")
+    bridge.Pulse(now + 1000)
+    Sleep(60)
+    Assert(bridge.sent.Length = 2, "the next press after a hold switches")
+    bridge.Pulse(now + 1250)
+    Sleep(150)
+    Assert(bridge.sent.Length = 3, "a second press after exactly the repeat pause still switches")
+    bridge.Pulse(now + 1400), bridge.Pulse(now + 1550), bridge.Pulse(now + 1700)
+    Sleep(100)
+    Assert(bridge.sent.Length = 6, "fast presses each switch")
+    bridge.clock := 0, bridge.lastDown := 0
+    bridge.KeyDown()
+    Sleep(50)
+    bridge.KeyUp()
+    bridge.lastDown := A_TickCount - 1200, bridge.armed := true
+    bridge.KeyDown()
+    Sleep(60)
+    Assert(bridge.sent.Length = 8, "a lost release does not block the next press")
+    bridge.KeyUp()
+    bridge.lastDown := 0
+    bridge.sent := [bridge.sent[1], bridge.sent[2]]
+
     bridge.output := "Control+Option+Space"
     bridge.KeyDown()
     Sleep(100)

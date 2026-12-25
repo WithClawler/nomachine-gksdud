@@ -22,27 +22,14 @@ class NxEvidence {
         return !!RegExMatch(Trim(platform), "i)^(?:macOS|Mac OS X|Darwin)(?:\s|$)")
     }
 
-    static DesktopTitles(path) {
-        ; AHK SplitPath and NoMachine can both handle slash-style Windows paths
-        ; differently. Normalize for the basename and keep an exact raw-path
-        ; alternative observed when NoMachine displays that path as its title.
-        normalized := StrReplace(path, "/", "\")
-        SplitPath(normalized, , , , &stem)
-        titles := [stem " - NoMachine"]
-        if InStr(path, "/")
-            titles.Push(RegExReplace(path, "i)\.nxs$", "") " - NoMachine")
-        return titles
+    static IsDesktopWindow(title, owner) {
+        ; The process is already proven to be one live Mac session, and its title
+        ; can be the file name, its full path or "<server>, <OS version>". Only
+        ; tell the desktop apart from dialogs, settings and unnamed panels.
+        return owner = 0 && !!RegExMatch(title, "^.+ - NoMachine$")
     }
 
-    static TitleMatches(titles, actualTitle, owner) {
-        for title in titles {
-            if this.WindowMatches(title, actualTitle, owner)
-                return true
-        }
-        return false
-    }
-
-    static Check(connectionText, sessionText, pid, created, sessionPath) {
+    static Check(connectionText, sessionText, pid, created, sessionPath, folderCreated := "") {
         result := {ok: false, reason: "unrecognized-log", platform: "Unknown"}
         ; Tie this folder to the CURRENT process, including its creation time.
         pattern := "m)^" pid "\s+\d+\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})[^\r\n]*ClientSession: Going to start session '([^']+)'\."
@@ -52,12 +39,19 @@ class NxEvidence {
             return result
         }
         logStamp := RegExReplace(start[1], "\D")
-        try age := Abs(DateDiff(logStamp, SubStr(created, 1, 14), "Seconds"))
-        catch {
+        try {
+            processStamp := SubStr(created, 1, 14)
+            age := DateDiff(logStamp, processStamp, "Seconds")
+            ; Reconnecting starts a new session hours later in the same process and
+            ; folder. The folder is made when the process starts, so it is the proof
+            ; that this log does not belong to an older process with the same PID.
+            if age > 15 && folderCreated != ""
+                age := DateDiff(folderCreated, processStamp, "Seconds")
+        } catch {
             result.reason := "invalid-process-time"
             return result
         }
-        if age > 15 || StrLower(StrReplace(start[2], "/", "\")) != StrLower(StrReplace(sessionPath, "/", "\")) {
+        if Abs(age) > 15 || StrLower(StrReplace(start[2], "/", "\")) != StrLower(StrReplace(sessionPath, "/", "\")) {
             result.reason := "stale-or-other-process"
             return result
         }
@@ -83,11 +77,6 @@ class NxEvidence {
         ; The value stays in memory and is never written to diagnostics.
         result.generation := start.Pos "|" state.Pos "|" banner.Pos "|" agent.Pos
         return result
-    }
-
-    static WindowMatches(expectedTitle, actualTitle, owner, enabled := true) {
-        ; Explicitly reject dialogs/settings and ambiguous/localized window titles.
-        return enabled && owner = 0 && StrCompare(expectedTitle, actualTitle, true) = 0
     }
 
     static SameTarget(first, second) {
@@ -159,9 +148,9 @@ class NxDetector {
                     continue
                 path := process.path, created := process.created
                 record := {pid: pid, created: created, path: path, ok: false,
-                    reason: "no-current-session-log", platform: "Unknown", folder: ""}
-                record.titles := NxEvidence.DesktopTitles(path)
-                record.title := record.titles[1]
+                    reason: "no-current-session-log", platform: "Unknown", folder: "", windows: []}
+                SplitPath(StrReplace(path, "/", "\"), , , , &stem)
+                record.title := stem
                 matches := []
                 Loop Files this.logRoot "\R-*", "D" {
                     if !RegExMatch(A_LoopFileName, "i)^R-.+-" pid "-[0-9a-f]{32}$")
@@ -170,7 +159,7 @@ class NxDetector {
                         check := NxEvidence.Check(
                             NxDetector.ReadBounded(A_LoopFileFullPath "\connection"),
                             NxDetector.ReadBounded(A_LoopFileFullPath "\session"),
-                            pid, created, path)
+                            pid, created, path, FileGetTime(A_LoopFileFullPath, "C"))
                         if check.reason = "stale-or-other-process" || check.reason = "process-not-linked"
                             continue
                         matches.Push({folder: A_LoopFileFullPath, evidence: check})
@@ -187,8 +176,15 @@ class NxDetector {
                 } else if matches.Length > 1
                     record.reason := "ambiguous-session-logs"
                 record.token := created "|" path "|" record.folder
-                if record.ok
+                if record.ok {
                     record.token .= "|" record.generation
+                    for hwnd in WinGetList("ahk_pid " pid) {
+                        if NxDetector.IsDesktop(hwnd)
+                            record.windows.Push(hwnd)
+                    }
+                    if record.windows.Length
+                        try record.title := RegExReplace(WinGetTitle("ahk_id " record.windows[1]), " - NoMachine$", "")
+                }
                 next[pid] := record
             }
         } catch {
@@ -211,14 +207,19 @@ class NxDetector {
     MacWindows() {
         windows := []
         for pid, record in this.records {
-            if !record.ok
-                continue
-            for hwnd in WinGetList("ahk_pid " pid) {
-                if this.TargetFor(hwnd)
-                    windows.Push(hwnd)
-            }
+            windows.Push(record.windows*)
         }
         return windows
+    }
+
+    static IsDesktop(hwnd) {
+        try {
+            exe := StrLower(WinGetProcessName("ahk_id " hwnd))
+            owner := DllCall("GetWindow", "ptr", hwnd, "uint", 4, "ptr")
+            return (exe = "nxplayer.bin" || exe = "nxplayer.exe")
+                && NxEvidence.IsDesktopWindow(WinGetTitle("ahk_id " hwnd), owner)
+        }
+        return false
     }
 
     TargetFor(hwnd) {
@@ -229,11 +230,7 @@ class NxDetector {
             if !this.records.Has(pid)
                 return false
             record := this.records[pid]
-            owner := DllCall("GetWindow", "ptr", hwnd, "uint", 4, "ptr")
-            if !record.ok || !NxEvidence.TitleMatches(record.titles, WinGetTitle("ahk_id " hwnd), owner)
-                return false
-            exe := StrLower(WinGetProcessName("ahk_id " hwnd))
-            if exe != "nxplayer.bin" && exe != "nxplayer.exe"
+            if !record.ok || !NxDetector.IsDesktop(hwnd)
                 return false
             return {hwnd: hwnd, pid: pid, token: record.token, record: record}
         }
@@ -249,7 +246,7 @@ class NxDetector {
             evidence := NxEvidence.Check(
                 NxDetector.ReadBounded(record.folder "\connection"),
                 NxDetector.ReadBounded(record.folder "\session"),
-                record.pid, record.created, record.path)
+                record.pid, record.created, record.path, FileGetTime(record.folder, "C"))
             return evidence.ok && evidence.generation = record.generation
         }
         return false
@@ -260,7 +257,7 @@ class NxDetector {
         text := "NoMachine Hangul Bridge " version "`n"
         text .= "Live processes with --session: " this.records.Count "`n"
         for pid, record in this.records
-            text .= "PID=" pid " platform=" record.platform " eligible=" record.ok " reason=" record.reason "`n"
+            text .= "PID=" pid " platform=" record.platform " eligible=" record.ok " windows=" record.windows.Length " reason=" record.reason "`n"
         if this.error != ""
             text .= this.error "`n"
         return text

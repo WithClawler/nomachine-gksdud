@@ -20,6 +20,9 @@ class HangulBridge {
         this.registeredKey := ""
         this.boundWindows := Map()
         this.pendingTargets := []
+        this.lastDown := 0
+        this.releasesAtOnce := false
+        this.repeatDelay := HangulBridge.RepeatDelay()
         this.window := false
         SplitPath(A_LineFile, , &sourceDir)
         this.assetsDir := sourceDir "\..\assets"
@@ -96,21 +99,46 @@ class HangulBridge {
     }
 
     KeyDown(*) {
-        this.Trace("DOWN armed=" this.armed)
-        if this.armed || !this.enabled || this.capturing || this.key = ""
+        now := this.EventTime()
+        gap := (now - this.lastDown) & 0xFFFFFFFF
+        this.lastDown := now
+        this.Trace("DOWN armed=" this.armed " gap=" gap)
+        ; Repeats of a held key come at most a second apart; a longer silence
+        ; means its release never reached this app.
+        if (this.armed && gap < 1100) || !this.enabled || this.capturing || this.key = ""
             return
+        ; A Korean 한/영 key reports its release together with every press, so a
+        ; held key looks like many presses: one, a pause, then one every 33 ms.
+        if this.releasesAtOnce && gap < 90 {
+            if this.pendingTargets.Length && this.pendingTargets[-1].maybeHeld
+                this.pendingTargets.Pop()
+            return
+        }
         target := this.detector.Current()
         this.armed := !!target
         if !target
             return
         ; An immutable origin prevents a queued press reaching another window.
+        ; After exactly the repeat pause, wait to see whether the key is held.
+        target.maybeHeld := this.releasesAtOnce && Abs(gap - this.repeatDelay) < 60
         this.pendingTargets.Push(target)
-        SetTimer(this.sendTimer, -30)
+        SetTimer(this.sendTimer, target.maybeHeld ? -90 : -30)
     }
 
     KeyUp(*) {
-        this.Trace("UP")
+        held := this.EventTime() - this.lastDown
+        this.Trace("UP held=" held)
+        this.releasesAtOnce := held < 10
         this.armed := false
+    }
+
+    ; When the hook saw the key, not when a busy main thread got round to it.
+    EventTime() => DllCall("GetMessageTime", "int") & 0xFFFFFFFF
+
+    static RepeatDelay() {
+        setting := 1
+        DllCall("SystemParametersInfoW", "uint", 0x16, "uint", 0, "uint*", &setting, "uint", 0)
+        return 250 * (setting + 1)
     }
 
     SendPending() {
@@ -291,7 +319,8 @@ class HangulBridge {
         if this.detector.error != ""
             return {id: "error", label: "연결 조회 실패", color: "2563EB", icon: "waiting"}
         for pid, record in this.detector.records {
-            if record.ok
+            ; Connected is only worth saying when the key works in its window.
+            if record.ok && record.windows.Length
                 return {id: "ready", label: "Mac 연결됨", color: "0F766E", icon: "ready"}
         }
         return {id: "waiting", label: "Mac 연결 대기", color: "2563EB", icon: "waiting"}

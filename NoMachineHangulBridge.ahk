@@ -28,6 +28,8 @@ if EnvGet("NMHB_DEBUG") = "1" {
     OnExit((reason, code) => FileAppend("EXIT " reason " " code "`n", "*"))
 }
 SetKeyDelay(40, 50)
+; A held 한/영 key sends about 90 events a second; the default limit answers that with a warning box.
+A_HotkeyInterval := 0
 app := HangulBridge()
 Persistent()
 ; Existing users start from their saved profile; --settings explicitly opens UI.

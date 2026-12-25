@@ -42,7 +42,7 @@ Name: "{autodesktop}\NoMachine Hangul Bridge"; Filename: "{app}\runtime\AutoHotk
 
 [Run]
 Filename: "{app}\runtime\AutoHotkey64.exe"; Parameters: """{app}\NoMachineHangulBridge.ahk"" --repair-startup"; Flags: runhidden waituntilterminated
-Filename: "{app}\runtime\AutoHotkey64.exe"; Parameters: """{app}\NoMachineHangulBridge.ahk"" --quiet"; Description: "Start NoMachine Hangul Bridge"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\runtime\AutoHotkey64.exe"; Parameters: """{app}\NoMachineHangulBridge.ahk"" --settings"; Description: "Start NoMachine Hangul Bridge"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\runtime\AutoHotkey64.exe"; Parameters: """{app}\NoMachineHangulBridge.ahk"" --remove-startup"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveOwnedStartupLink"
