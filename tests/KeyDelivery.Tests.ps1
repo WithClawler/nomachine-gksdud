@@ -1,0 +1,69 @@
+# Counts how many Hangul presses the real bridge turns into Control+Space in a NoMachine-like window.
+# -BlockMs makes every connection check stall that long, as a busy or slow PC does.
+param([Parameter(Mandatory)][string]$Runtime, [int[]]$BlockMs = @(0), [int]$Presses = 20, [int]$LogMegabytes = 0,
+    [switch]$MeasureOnly, [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
+$ErrorActionPreference = 'Stop'
+$taskOriginalLocal = $env:LOCALAPPDATA
+$taskFailed = @()
+foreach ($taskBlock in $BlockMs) {
+    $taskRoot = Join-Path ([IO.Path]::GetTempPath()) ('nmhb-keys-' + [guid]::NewGuid().ToString('N'))
+    $taskCopy = Join-Path $taskRoot 'app'
+    [IO.Directory]::CreateDirectory($taskCopy) | Out-Null
+    $taskStarted = [Collections.Generic.List[Diagnostics.Process]]::new()
+    try {
+        foreach ($taskName in @('lib', 'assets', 'NoMachineHangulBridge.ahk', 'VERSION')) {
+            Copy-Item -LiteralPath (Join-Path $ProjectRoot $taskName) -Destination $taskCopy -Recurse
+        }
+        # Private copy only: its own instance name, and the stall inside the connection check.
+        $taskEntry = Join-Path $taskCopy 'NoMachineHangulBridge.ahk'
+        [IO.File]::WriteAllText($taskEntry, [IO.File]::ReadAllText($taskEntry).Replace('BridgeInstance()', ('BridgeInstance("Local\nmhb-keys-' + [guid]::NewGuid().ToString('N') + '")')), [Text.UTF8Encoding]::new($true))
+        $taskDetector = Join-Path $taskCopy 'lib\SessionDetector.ahk'
+        $taskText = [IO.File]::ReadAllText($taskDetector)
+        if ([regex]::Matches($taskText, '(?m)^    Refresh\(\) \{').Count -ne 1) { throw 'Expected one Refresh().' }
+        $taskTimes = Join-Path $taskRoot 'refresh.log'
+        $taskText = $taskText.Replace('    Refresh() {', "    Refresh() {`n        started := A_TickCount`n        this.RefreshNow()`n        if $taskBlock`n            DllCall(`"Sleep`", `"uint`", $taskBlock)`n        FileAppend(A_TickCount - started `"``n`", `"$taskTimes`")`n    }`n`n    RefreshNow() {")
+        [IO.File]::WriteAllText($taskDetector, $taskText, [Text.UTF8Encoding]::new($true))
+
+        $taskPlayerExe = Join-Path $taskRoot 'nxplayer.exe'
+        Copy-Item -LiteralPath $Runtime -Destination $taskPlayerExe
+        $taskNxs = Join-Path $taskRoot 'Test Mac.nxs'
+        $env:NMHB_FAKE_LOG = Join-Path $taskRoot 'keys.log'
+        $taskPlayer = Start-Process $taskPlayerExe -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\FakePlayer.ahk') + '" --session "' + $taskNxs + '"') -PassThru
+        $taskStarted.Add($taskPlayer)
+        $taskFolder = Join-Path $taskRoot ("nx\R-host-$($taskPlayer.Id)-" + [guid]::NewGuid().ToString('N'))
+        [IO.Directory]::CreateDirectory($taskFolder) | Out-Null
+        $taskPadding = ("Info: padding line for a long session log.`n" * [int]($LogMegabytes * 1MB / 43))
+        [IO.File]::WriteAllText("$taskFolder\session", "$($taskPlayer.Id) 1 $($taskPlayer.StartTime.ToString('yyyy-MM-dd HH:mm:ss')) 1.000 ClientSession: Going to start session '$taskNxs'.`nSession: Session started at now.`n$taskPadding")
+        [IO.File]::WriteAllText("$taskFolder\connection", "NX> 106 NXSERVER-9.11.7 OS: macOS 27 HW: Mac`nNX> 884 Agent mode: macOS`n")
+
+        $env:LOCALAPPDATA = Join-Path $taskRoot 'profile'
+        $taskProfile = Join-Path $env:LOCALAPPDATA 'NoMachineHangulBridge'
+        [IO.Directory]::CreateDirectory($taskProfile) | Out-Null
+        [IO.File]::WriteAllText("$taskProfile\settings.ini", "[Mapping]`r`nKey=vk15sc138`r`nOutput=Control+Space`r`n[Detection]`r`nLogRoot=$taskRoot\nx`r`n[Interface]`r`nTrayNoticeShown=1`r`n", [Text.Encoding]::Unicode)
+        $env:NMHB_DEBUG = '1'
+        $taskStarted.Add((Start-Process $Runtime -ArgumentList ('/ErrorStdOut "' + $taskEntry + '" --quiet') -PassThru -RedirectStandardOutput "$taskRoot\app.out" -RedirectStandardError "$taskRoot\app.err"))
+        Start-Sleep -Milliseconds (3500 + 2 * $taskBlock)
+        $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses 360 60") -PassThru
+        $taskStarted.Add($taskSender)
+        if (!$taskSender.WaitForExit(60000)) { throw 'Key sender timed out.' }
+        Start-Sleep -Milliseconds (1000 + $taskBlock)
+
+        $taskKeys = if (Test-Path $env:NMHB_FAKE_LOG) { @([IO.File]::ReadAllLines($env:NMHB_FAKE_LOG)) } else { @() }
+        $taskTrace = if (Test-Path "$taskProfile\diagnostic.log") { @([IO.File]::ReadAllLines("$taskProfile\diagnostic.log")) } else { @() }
+        $taskRefresh = @([IO.File]::ReadAllLines($taskTimes) | ForEach-Object { [int]$_ })
+        $taskArrived = @($taskKeys -match ' down 20$').Count
+        $taskRaw = @($taskKeys -match ' down 15$').Count
+        $taskStat = $taskRefresh | Measure-Object -Average -Maximum
+        Write-Output ("KEYS block=$taskBlock log=${LogMegabytes}MB pressed=$Presses switched=$taskArrived passedThrough=$taskRaw | bridge: down=$(@($taskTrace -match 'DOWN').Count) send=$(@($taskTrace -match ' SEND').Count) cancelled=$(@($taskTrace -match 'CANCEL').Count) | check: n=$($taskStat.Count) avg=$([int]$taskStat.Average)ms max=$($taskStat.Maximum)ms")
+        Write-Output (($taskKeys | Select-Object -First 8) -join ' ; ')
+        Write-Output ([IO.File]::ReadAllText("$taskRoot\app.out") + [IO.File]::ReadAllText("$taskRoot\app.err"))
+        if ($taskArrived -ne $Presses -or $taskRaw) { $taskFailed += "block=$taskBlock" }
+    } finally {
+        foreach ($taskProcess in $taskStarted) { if (!$taskProcess.HasExited) { $taskProcess.Kill(); $taskProcess.WaitForExit() }; $taskProcess.Dispose() }
+        $env:LOCALAPPDATA = $taskOriginalLocal
+        $env:NMHB_DEBUG = $null; $env:NMHB_FAKE_LOG = $null
+        Remove-Item -LiteralPath $taskRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+if ($taskFailed -and !$MeasureOnly) { throw "Lost or leaked presses: $($taskFailed -join ', ')" }
+if (!$taskFailed) { Write-Output 'PASS every press switched once' }

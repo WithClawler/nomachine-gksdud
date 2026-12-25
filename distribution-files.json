@@ -1,6 +1,7 @@
 {
   "source": [
     ".github/workflows/build.yml",
+    ".github/workflows/key-delivery.yml",
     ".gitignore",
     "BUILDING.md",
     "CHANGELOG.md",
@@ -33,6 +34,9 @@
     "lib/SingleInstance.ahk",
     "lib/StartupLink.ahk",
     "tests/BridgeApp.Tests.ahk",
+    "tests/FakePlayer.ahk",
+    "tests/KeyDelivery.Tests.ps1",
+    "tests/KeySender.ahk",
     "tests/Lifecycle.Tests.ahk",
     "tests/Process.Tests.ps1",
     "tests/ProfileWorker.ahk",
