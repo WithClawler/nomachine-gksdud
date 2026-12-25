@@ -2,6 +2,13 @@
 
 공개 저장소: [WithClawler/nomachine-gksdud](https://github.com/WithClawler/nomachine-gksdud).
 
+## 0.1.7-alpha — 연결 확인 중 누른 한영키 유실 수정
+
+- `tests/KeyDelivery.Tests.ps1`은 이름이 `nxplayer.exe`인 대역 창에 연결 로그를 붙이고, 실행 중인 브리지에 다른 프로세스에서 VK15/SC138을 20회(0.36초 간격) 입력해 창에 도착한 키를 센다. GitHub Actions `windows-2022`에서 실행한다.
+- 수정 전: 연결 확인이 8ms·400ms일 때 20/20, 1.2초일 때 10/20, 2.5초일 때 13/20 전환. 나머지는 원래 키 그대로 NoMachine 창에 전달됐다.
+- 수정 후: 8ms·1.2초·2.5초 모두 20/20이며 순서가 섞이지 않는다. Windows 연결로 판별된 창에서는 20회 모두 원래 키로 통과한다.
+- 확인하지 않은 범위: 물리 키보드와 실제 NoMachine·Mac 연결. 실제 PC에서 연결 확인이 얼마나 걸리는지도 측정하지 않았다.
+
 ## 0.1.6-alpha — 설정 화면 간소화
 
 - Windows 125% 배율에서 기본 설정 창, 최초 등록 화면, 연결 상세 창을 렌더링했다. 연결 상세 창은 열 때만 생성하며 상태가 같으면 트레이와 화면 문구를 다시 쓰지 않는다.

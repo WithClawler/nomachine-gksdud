@@ -47,7 +47,13 @@ foreach ($taskBlock in $BlockMs) {
         $taskSender = Start-Process $Runtime -ArgumentList ('"' + (Join-Path $ProjectRoot 'tests\KeySender.ahk') + "`" $Presses 360 60") -PassThru
         $taskStarted.Add($taskSender)
         if (!$taskSender.WaitForExit(60000)) { throw 'Key sender timed out.' }
-        Start-Sleep -Milliseconds (1000 + $taskBlock)
+        # Presses caught during a slow check are sent after it; wait for all, then for any extra.
+        $taskLines = $Presses * $(if ($Platform -eq 'macOS') { 4 } else { 2 })
+        for ($taskWait = 0; $taskWait -lt 60; $taskWait++) {
+            if ((Test-Path $env:NMHB_FAKE_LOG) -and @(Get-Content $env:NMHB_FAKE_LOG).Count -ge $taskLines) { break }
+            Start-Sleep -Milliseconds 200
+        }
+        Start-Sleep -Milliseconds 700
 
         [string[]]$taskKeys = if (Test-Path $env:NMHB_FAKE_LOG) { @([IO.File]::ReadAllLines($env:NMHB_FAKE_LOG)) } else { @() }
         [string[]]$taskTrace = if (Test-Path "$taskProfile\diagnostic.log") { @([IO.File]::ReadAllLines("$taskProfile\diagnostic.log")) } else { @() }
